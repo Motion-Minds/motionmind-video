@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CATEGORIES, type Category } from "@/lib/categories";
+import type { AutologStatus } from "@/core/store";
+import { AutologBadge } from "./AutologStatus";
 import { BrandMark } from "./BrandMark";
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -49,9 +51,11 @@ export interface SidebarProps {
   counts: Record<Category | "all" | "campaigns", number>;
   /** Category per run page path (`/r/<brand>/<campaign>/<version>`), so a run highlights the category it belongs to. */
   runCategories: Record<string, Category>;
+  /** Server snapshot of the autolog heartbeat; the badge polls for changes. */
+  autolog: AutologStatus & { tracked: number };
 }
 
-export function Sidebar({ counts, runCategories }: SidebarProps) {
+export function Sidebar({ counts, runCategories, autolog }: SidebarProps) {
   const pathname = usePathname();
   const runCategory = pathname.startsWith("/r/") ? (runCategories[decodeURI(pathname)] ?? null) : null;
   const section: string | null =
@@ -81,7 +85,7 @@ export function Sidebar({ counts, runCategories }: SidebarProps) {
             Motion<b>Mind</b>
           </span>
           <br />
-          <span className="lockup-sub">Studio · video run tracking</span>
+          <span className="lockup-sub">Studio · version tracking</span>
         </span>
       </Link>
 
@@ -97,7 +101,7 @@ export function Sidebar({ counts, runCategories }: SidebarProps) {
         <div className="side-group">
           <span className="side-label">Workspace</span>
           {item("starter", "/starter", "Starter kit")}
-          {item("all", "/", "All runs", counts.all)}
+          {item("all", "/", "All versions", counts.all)}
           {item("campaigns", "/campaigns", "Campaigns", counts.campaigns)}
           {item("compare", "/compare", "Compare video")}
         </div>
@@ -106,6 +110,7 @@ export function Sidebar({ counts, runCategories }: SidebarProps) {
           {item("docs", "/docs", "Docs")}
         </div>
       </nav>
+      <AutologBadge initial={autolog} />
     </aside>
   );
 }

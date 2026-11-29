@@ -12,7 +12,7 @@ import * as review from "../core/review.ts";
 import { musicBed } from "../core/music.ts";
 import * as sfx from "../core/sfx.ts";
 import { doctor, installSkill, packageVersion, setupWorkspace } from "../core/setup.ts";
-import { expandHome, isDir, parseCampaign, STAGES, Store, UserError, type Stage } from "../core/store.ts";
+import { beatAutolog, clearAutolog, expandHome, isDir, parseCampaign, STAGES, Store, UserError, type Stage } from "../core/store.ts";
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 process.env.MOTIONMIND_PACKAGE_DIR ??= PACKAGE_DIR;
@@ -93,9 +93,16 @@ function need<T>(value: T | undefined, what: string): T {
 
 async function watchLoop(store: Store, intervalS: number, once: boolean) {
   const skip = new Set<string>();
+  const startedAt = new Date().toISOString();
+  // The heartbeat tells the Studio that autolog is on; a one-off scan is not "running".
+  if (!once) {
+    beatAutolog(store, startedAt, intervalS);
+    process.on("exit", () => clearAutolog(store));
+  }
   for (;;) {
     for (const r of await runs.scanTracked(store, skip)) console.log(`[autolog] ${r.lines.join(" · ")}`);
     if (once) return;
+    beatAutolog(store, startedAt, intervalS);
     await sleep(intervalS * 1000);
   }
 }
@@ -149,7 +156,11 @@ async function main(argv: string[]) {
       return ui(store, rest);
     case "watch": {
       const { values } = args(rest, { once: { type: "boolean" }, interval: { type: "string", default: "2" } });
-      if (!values.once) console.log(`Autolog ${store.readConfig().tracked.length} projects · store ${store.root} · Ctrl+C to stop`);
+      if (!values.once) {
+        console.log(`Autolog ${store.readConfig().tracked.length} projects · store ${store.root} · Ctrl+C to stop`);
+        // Exit normally on Ctrl+C so the "exit" handler removes the heartbeat and the Studio shows autolog as off.
+        for (const sig of ["SIGINT", "SIGTERM"] as const) process.once(sig, () => process.exit(0));
+      }
       return watchLoop(store, Number(values.interval), Boolean(values.once));
     }
     case "track": {

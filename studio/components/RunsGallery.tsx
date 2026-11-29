@@ -1,8 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useMemo } from "react";
 import type { Category } from "@/lib/categories";
+import { applyFilter, bucketOf, filterQuery, readFilter, STATUS_FILTERS, type GalleryFilter } from "@/lib/gallery";
 import type { Stage } from "@/lib/hub";
+import { GLOSSARY } from "@/lib/glossary";
 import { StagePill } from "./StagePill";
 
 export interface RunCard {
@@ -25,55 +28,47 @@ export interface RunCard {
   review: { status: "approved" | "changes_requested" | null; open: number };
 }
 
-const STATUS_FILTERS: { id: string; label: string }[] = [
-  { id: "production", label: "Production" },
-  { id: "staging", label: "Staging" },
-  { id: "archived", label: "Archived" },
-  { id: "unlogged", label: "Not logged" },
-];
-
-/** Videos and image deliverables share the stages; anything not in the registry yet is "not logged". */
-const bucket = (r: RunCard) => r.stage ?? "unlogged";
-
-export function RunsGallery({ runs }: { runs: RunCard[] }) {
-  const [project, setProject] = useState("all");
-  const [stage, setStage] = useState("all");
+/** `hideEmpty`: versions without output stay out of the unfiltered list (the overview pages count them in a KPI instead). */
+export function RunsGallery({ runs, hideEmpty = false }: { runs: RunCard[]; hideEmpty?: boolean }) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const filter = readFilter(params);
   const projects = useMemo(() => [...new Set(runs.map((r) => r.project))], [runs]);
-  const statuses = useMemo(() => STATUS_FILTERS.filter((s) => runs.some((r) => bucket(r) === s.id)), [runs]);
-  const shown = runs.filter(
-    (r) => (project === "all" || r.project === project) && (stage === "all" || bucket(r) === stage),
+  const statuses = useMemo(() => STATUS_FILTERS.filter((s) => runs.some((r) => bucketOf(r) === s.id)), [runs]);
+  const shown = applyFilter(runs, filter, hideEmpty);
+  const href = (next: Partial<GalleryFilter>) => `${pathname}${filterQuery(params, next)}`;
+  const chip = (on: boolean, to: Partial<GalleryFilter>, label: string, key?: string) => (
+    <Link key={key ?? label} href={href(to)} replace scroll={false} className={`chip ${on ? "on" : ""}`} aria-current={on ? "true" : undefined}>
+      {label}
+    </Link>
   );
+  const active = Boolean(filter.campaign || filter.stage);
 
   return (
     <>
       <div className="toolbar">
-        {projects.length > 1 && (
-          <div className="chips">
-            <button className={`chip ${project === "all" ? "on" : ""}`} onClick={() => setProject("all")}>
-              All campaigns
-            </button>
-            {projects.map((p) => (
-              <button key={p} className={`chip ${project === p ? "on" : ""}`} onClick={() => setProject(p)}>
-                {p}
-              </button>
-            ))}
+        {(projects.length > 1 || filter.campaign) && (
+          <div className="chips" role="group" aria-label="Filter by campaign">
+            {chip(!filter.campaign, { campaign: null }, "All campaigns")}
+            {projects.map((p) => chip(filter.campaign === p, { campaign: p }, p, p))}
           </div>
         )}
-        {statuses.length > 1 && (
-          <div className="chips">
-            <button className={`chip ${stage === "all" ? "on" : ""}`} onClick={() => setStage("all")}>
-              All
-            </button>
-            {statuses.map((s) => (
-              <button key={s.id} className={`chip ${stage === s.id ? "on" : ""}`} onClick={() => setStage(s.id)}>
-                {s.label}
-              </button>
-            ))}
+        {(statuses.length > 1 || filter.stage) && (
+          <div className="chips" role="group" aria-label="Filter by stage">
+            {chip(!filter.stage, { stage: null }, "All")}
+            {statuses.map((s) => chip(filter.stage === s.id, { stage: s.id }, s.label, s.id))}
           </div>
         )}
       </div>
       {shown.length === 0 ? (
-        <div className="empty">No runs match this filter.</div>
+        <div className="empty">
+          No versions match this filter.{" "}
+          {active && (
+            <Link href={href({ campaign: null, stage: null })} replace scroll={false} style={{ textDecoration: "underline" }}>
+              Clear filters
+            </Link>
+          )}
+        </div>
       ) : (
         <div className="grid cards">
           {shown.map((r) => (
@@ -98,14 +93,14 @@ export function RunsGallery({ runs }: { runs: RunCard[] }) {
                   {r.kind === "image" && !r.stage ? <span className="pill">image</span> : <StagePill stage={r.stage} />}
                   <span className="thumb-flags">
                     {r.qaIssues.length > 0 && (
-                      <span className="pill stage-staging" title={r.qaIssues.join("\n")}>
+                      <span className="pill pill-bad" title={r.qaIssues.join("\n")}>
                         QA ✗
                       </span>
                     )}
                     {r.review.status === "approved" ? (
-                      <span className="pill stage-production">✓ approved</span>
+                      <span className="pill pill-ok">✓ approved</span>
                     ) : r.review.status === "changes_requested" ? (
-                      <span className="pill stage-staging">changes{r.review.open ? ` · ${r.review.open}` : ""}</span>
+                      <span className="pill pill-warn">changes requested{r.review.open ? ` · ${r.review.open}` : ""}</span>
                     ) : r.review.open > 0 ? (
                       <span className="pill">{r.review.open} comment{r.review.open === 1 ? "" : "s"}</span>
                     ) : null}
@@ -120,7 +115,7 @@ export function RunsGallery({ runs }: { runs: RunCard[] }) {
                 <div className="run-meta">
                   {r.engine && <span className="pill wrap">{r.engine}</span>}
                   {r.spec && <span className="pill">{r.spec}</span>}
-                  {r.lufs != null && <span className="pill">{r.lufs} LUFS</span>}
+                  {r.lufs != null && <span className="pill" title={GLOSSARY.lufs}>{r.lufs} LUFS</span>}
                 </div>
               </div>
             </Link>

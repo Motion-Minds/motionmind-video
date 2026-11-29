@@ -16,6 +16,7 @@ MOTION-SKILLS.md
 motionmind.store.json
 registry.json
 .registry.lock
+.autolog.json
 *.tmp
 projects/*
 !projects/.gitkeep

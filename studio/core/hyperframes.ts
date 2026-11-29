@@ -1,5 +1,5 @@
 // HyperFrames engine adapter: detect a project, read its parameters, and drive the pinned CLI (init, preview, render).
-import type { ExecFileOptions } from "node:child_process";
+import { spawn, type ExecFileOptions } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -37,12 +37,68 @@ function npxCli(): string | null {
   return dirs.map((d) => path.join(d, "node_modules", "npm", "bin", "npx-cli.js")).find(isFile) ?? null;
 }
 
+/** The executable and arguments that run `npx <args>` on this platform. */
+function npxCommand(args: string[]): [string, string[]] {
+  if (process.platform !== "win32") return ["npx", args];
+  const cli = npxCli();
+  if (!cli) throw new UserError("npx not found: install Node.js with npm (https://nodejs.org).");
+  return [process.execPath, [cli, ...args]];
+}
+
 /** Run `npx <args>` on every platform. */
 export function runNpx(args: string[], opts: ExecFileOptions) {
-  if (process.platform !== "win32") return run("npx", args, opts);
-  const cli = npxCli();
-  if (!cli) return Promise.reject(new UserError("npx not found: install Node.js with npm (https://nodejs.org)."));
-  return run(process.execPath, [cli, ...args], opts);
+  try {
+    const [file, argv] = npxCommand(args);
+    return run(file, argv, opts);
+  } catch (err) {
+    return Promise.reject(err);
+  }
+}
+
+/**
+ * `npx <args>` that `signal` can stop together with everything it started: npx starts the CLI, which starts a browser
+ * and ffmpeg. execFile cannot do this (it drops `detached`), so on POSIX the command is spawned as its own process
+ * group and the whole group is signalled; on Windows only npx itself is stopped.
+ */
+function runNpxStoppable(args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv; timeout: number }, signal: AbortSignal) {
+  return new Promise<{ ok: boolean; output: string; aborted: boolean }>((resolve) => {
+    let file: string, argv: string[];
+    try {
+      [file, argv] = npxCommand(args);
+    } catch (err) {
+      return resolve({ ok: false, output: (err as Error).message, aborted: false });
+    }
+    const group = process.platform !== "win32";
+    const child = spawn(file, argv, { cwd: opts.cwd, env: opts.env, detached: group, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const keep = (b: Buffer) => {
+      chunks.push(b);
+      size += b.length;
+      while (size > 64 * 1024 * 1024 && chunks.length > 1) size -= chunks.shift()!.length;
+    };
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+    const kill = () => {
+      try {
+        if (child.pid) process.kill(group ? -child.pid : child.pid, "SIGTERM");
+      } catch {
+        /* already exited */
+      }
+    };
+    const timer = setTimeout(kill, opts.timeout);
+    signal.addEventListener("abort", kill, { once: true });
+    // A separate group no longer dies with the terminal's Ctrl+C, so take it down when this process exits.
+    process.on("exit", kill);
+    const done = (ok: boolean, extra = "") => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", kill);
+      process.off("exit", kill);
+      resolve({ ok, output: Buffer.concat(chunks).toString("utf8") + extra, aborted: signal.aborted });
+    };
+    child.on("error", (err) => done(false, err.message));
+    child.on("close", (code) => done(code === 0 && !signal.aborted));
+  });
 }
 
 export function isProject(dir: string): boolean {
@@ -57,15 +113,21 @@ export function versionOf(dir: string): string {
   return (isFile(pkg) && /hyperframes@(\d+\.\d+\.\d+)/.exec(fs.readFileSync(pkg, "utf8"))?.[1]) || HF_VERSION;
 }
 
-export async function npx(dir: string, args: string[], timeout = 900_000) {
+/** Run the pinned HyperFrames CLI in `dir`; with `signal`, aborting stops it and everything it started. */
+export async function npx(dir: string, args: string[], timeout = 900_000, signal?: AbortSignal): Promise<{ ok: boolean; output: string; aborted?: boolean }> {
+  const full = ["-y", `hyperframes@${versionOf(dir)}`, ...args];
+  if (signal) return signal.aborted ? { ok: false, output: "", aborted: true } : runNpxStoppable(full, { cwd: dir, env: env(), timeout }, signal);
   try {
-    const { stdout, stderr } = await runNpx(["-y", `hyperframes@${versionOf(dir)}`, ...args], { cwd: dir, env: env(), timeout, maxBuffer: 64 * 1024 * 1024 });
+    const { stdout, stderr } = await runNpx(full, { cwd: dir, env: env(), timeout, maxBuffer: 64 * 1024 * 1024 });
     return { ok: true, output: `${stdout}${stderr}` };
   } catch (err) {
     const e = err as { stdout?: string; stderr?: string; message: string };
     return { ok: false, output: `${e.stdout ?? ""}${e.stderr ?? ""}` || e.message };
   }
 }
+
+/** Thrown when a render was stopped on request; the output file is removed, nothing is logged. */
+export class RenderCancelled extends UserError {}
 
 /** Parameters worth comparing between runs, read from the root composition and its hosts. */
 export function params(dir: string): Record<string, unknown> {
@@ -169,9 +231,13 @@ export async function closeEditor(dir: string, lockFile: string) {
 }
 
 /** Render `dir` to `out` with the pinned CLI. */
-export async function render(dir: string, out: string, crf = 18) {
+export async function render(dir: string, out: string, crf = 18, signal?: AbortSignal) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.rmSync(out, { force: true });
-  const res = await npx(dir, ["render", "-o", out, "--crf", String(crf), "--quiet"]);
+  const res = await npx(dir, ["render", "-o", out, "--crf", String(crf), "--quiet"], undefined, signal);
+  if (res.aborted) {
+    fs.rmSync(out, { force: true });
+    throw new RenderCancelled("Render cancelled.");
+  }
   if (!res.ok || !isFile(out)) throw new UserError(`Render failed:\n${res.output.slice(-6000)}`);
 }

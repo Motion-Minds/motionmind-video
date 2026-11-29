@@ -1,7 +1,9 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { timecode } from "@/core/timecode";
 import { groupByCampaign, suggestionsFor, type CompareRun } from "@/lib/compare";
+import { ShortcutHelp, useVideoShortcuts, videoActions } from "./VideoShortcuts";
 
 const optionLabel = (r: CompareRun) => `${r.version} · ${r.registeredLabel} · ${r.stage}`;
 
@@ -34,9 +36,21 @@ export function CompareView({ runs, a, b }: { runs: CompareRun[]; a: string | nu
   };
   const toggle = () => {
     const next = !playing;
-    for (const v of videos()) void (next ? v.play() : v.pause());
+    for (const v of videos()) void (next ? v.play().catch(() => {}) : v.pause());
     setPlaying(next);
   };
+  const [helpOpen, setHelpOpen] = useState(false);
+  // Both players move together; frame steps use A's frame rate (A is the reference clock).
+  const step = videoActions(videos, left?.fps && left.fps > 0 ? left.fps : 30);
+  useVideoShortcuts(
+    {
+      toggle,
+      step: (n) => (step.step(n), setPlaying(false)),
+      jump: step.jump,
+      help: () => setHelpOpen((o) => !o),
+    },
+    Boolean(left && right),
+  );
 
   // The left video is the clock; nudge the right one when it drifts more than one frame at 30 fps.
   useEffect(() => {
@@ -73,7 +87,7 @@ export function CompareView({ runs, a, b }: { runs: CompareRun[]; a: string | nu
             <div key={side}>
               <select value={run?.dir ?? ""} onChange={(e) => select(side, e.target.value)} style={{ marginBottom: 6 }}>
                 <option value="" disabled>
-                  Select run {side.toUpperCase()}…
+                  Select version {side.toUpperCase()}…
                 </option>
                 {side === "b" && suggested.length > 0 && (
                   <optgroup label={`Suggested for A · ${left!.project}`}>
@@ -115,21 +129,35 @@ export function CompareView({ runs, a, b }: { runs: CompareRun[]; a: string | nu
               {playing ? "Pause" : "Play"}
             </button>
             <input type="range" min={0} max={duration || 1} step={0.01} value={time} onChange={(e) => seek(Number(e.target.value))} />
+            {/* Same m:ss.t timecode as review comments, so a time read here can be typed into a comment. */}
             <span className="mono small">
-              {time.toFixed(2)} / {duration.toFixed(2)} s
+              {timecode(time)} / {timecode(duration)}
             </span>
           </div>
           <p className="muted small" style={{ marginBottom: 14 }}>
-            Audio from run A; run B is muted. Video A is the reference clock.
+            Sound comes from version A; version B is muted. Version A sets the playback clock.
           </p>
+          <div style={{ marginBottom: 14 }}>
+            <ShortcutHelp open={helpOpen} onToggle={() => setHelpOpen((o) => !o)} />
+          </div>
           <table className="diff-table panel">
+            <thead>
+              <tr>
+                <th scope="col">Field</th>
+                <th scope="col">A · {left.version}</th>
+                <th scope="col">B · {right.version}</th>
+              </tr>
+            </thead>
             <tbody>
               {keys.map((k) => {
                 const va = left.fields[k] ?? "—";
                 const vb = right.fields[k] ?? "—";
                 return (
                   <tr key={k} className={va !== vb ? "changed" : ""}>
-                    <th>{k}</th>
+                    <th scope="row">
+                      {k}
+                      {va !== vb && <span className="diff-mark">changed</span>}
+                    </th>
                     <td>{va}</td>
                     <td>{vb}</td>
                   </tr>

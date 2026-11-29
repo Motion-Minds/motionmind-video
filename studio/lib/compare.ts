@@ -14,6 +14,8 @@ export interface CompareRun {
   registeredLabel: string;
   stage: string;
   mp4Url: string;
+  /** Logged frame rate; the frame-step shortcuts fall back to 30 when it is unknown. */
+  fps?: number | null;
   fields: Record<string, string>;
 }
 

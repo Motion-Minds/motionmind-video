@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+Studio usability pass, from three rounds of a heuristic review.
+
+- **Status you can see.** The sidebar shows **Autolog on / off**: `motionmind ui` and `motionmind watch` now write a
+  heartbeat (`.autolog.json` in the store, removed on exit), and tracked campaigns say plainly when new renders are not
+  being logged. Renders started from the Studio show elapsed time, an estimate and **Cancel render**; cancelling stops
+  the whole process tree (npx, the HyperFrames CLI, its browser and ffmpeg) and leaves `video.mp4` unchanged. A
+  render still running after a reload is shown and refreshed; the same version cannot render twice at once.
+- **Results written for people.** Every action leads with one sentence ("Logged as staging…"), surfaces QA warnings,
+  forced overwrites and renumbering, and folds the CLI output into *Technical details*. Unexpected errors no longer
+  show a stack trace (it goes to the terminal). Forms that disappear on success (log, track, stop tracking) report
+  in a toast, so the confirmation and its QA notes are no longer lost.
+- **New version** (`/new`) starts with a choice of three plain-language options (track a folder, start a new version,
+  copy in a project) and shows only that form; the CLI details sit behind "What happens exactly". Slugs are cleaned
+  while typing. A version left without a name (`v1-`) becomes `v1`, or the next free number when `v1` already exists.
+- **One vocabulary.** "Runs" are **versions** throughout the Studio; buttons say what they do ("Create version",
+  "Log this version") with the CLI command as a hint beside them. LUFS, true peak, QA, the stages, logging, autolog,
+  contact sheet and safe area have hover/focus definitions.
+- **Pills mean one thing each:** lime production, blue staging, grey archived, dashed not logged; red QA fail, amber
+  changes requested, violet open in HyperFrames, outlined lime OK.
+- **Safer review.** Approving with open comments asks first; a verdict needs the reviewer's name ("Reviewing as");
+  comments confirm briefly. Stop tracking, archiving and taking a version out of production ask once, inline.
+- **Keyboard shortcuts** on a version and in Compare: Space/K play-pause, `,`/`.` one frame, J/L 5 s, C comment at
+  this moment, `?` list.
+- **Gallery filters live in the URL** (`?campaign=…&stage=…`) and survive reloads and the back button. KPI tiles are
+  clickable: a stage tile filters the gallery to exactly the versions it counts ("No output yet" now lists them),
+  Video/Images/Campaigns open their pages.
+- **Copy as prompt.** A version page has *Next step with your agent*: one click copies a prompt that revises the
+  version from its open review notes (in video order, with timecodes), or starts the next version from it (format from
+  its aspect ratio, the notes as the changes). The campaign header copies a prompt for its next version. Prompts are
+  built from the starter kits, can be previewed, and open pre-filled in the Starter kit for editing. The Starter kit
+  explains why Copy is disabled, and copying falls back gracefully where the clipboard is blocked.
+- README gallery, the Studio steps (5–6) and the 30-second walkthrough re-recorded on the current Studio (walkthrough
+  v3: sharper 2× Studio shots, highlights Edit in HyperFrames and copy-as-prompt).
+- Compare uses the same `m:ss.t` timecode as comments, labels changed rows instead of colouring them amber, and has
+  A/B column headers. Missing versions and campaigns get a 404 page that names them and links to the campaign.
+
 ## 0.3.2
 
 - Review on every version: on a run page, reviewers leave comments pinned to a video time (click the time to jump

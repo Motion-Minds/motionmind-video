@@ -1,50 +1,121 @@
+import Link from "next/link";
 import { ImportForm, InitForm, TrackForm } from "@/components/ActionForms";
-import { listBrands, listCampaigns } from "@/lib/hub";
+import { AutologNotice } from "@/components/AutologStatus";
+import { autologStatus } from "@/core/store";
+import { listBrands, listCampaigns, store } from "@/lib/hub";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewRunPage({ searchParams }: { searchParams: Promise<{ brand?: string; campaign?: string; version?: string }> }) {
+type Mode = "track" | "create" | "import";
+
+/** The three ways in, in plain language first; the CLI equivalent and exact file effects sit behind "What happens exactly". */
+const MODES: { id: Mode; title: string; when: string; does: string }[] = [
+  {
+    id: "track",
+    title: "Track a folder you already work in",
+    when: "You edit in HyperFrames Studio or another editor and want to keep doing that.",
+    does: "Every new render in that folder is saved here as a new version automatically.",
+  },
+  {
+    id: "create",
+    title: "Start a new version here",
+    when: "You (or your agent) want to build the next version inside MotionMind.",
+    does: "Creates a fresh HyperFrames project for the version, ready to edit.",
+  },
+  {
+    id: "import",
+    title: "Copy in an existing project",
+    when: "You have a HyperFrames project elsewhere and want to continue it here.",
+    does: "Copies it in once; the original folder is left as it is.",
+  },
+];
+
+export default async function NewRunPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string; brand?: string; campaign?: string; version?: string }>;
+}) {
   const q = await searchParams;
   const campaigns = listCampaigns();
   const brands = listBrands();
   const names = [...new Set(campaigns.map((c) => c.campaign))];
+  // "+ v<N>" on a campaign page passes a version: that is a request to create, so skip the choice.
+  const mode: Mode | null = MODES.some((m) => m.id === q.mode) ? (q.mode as Mode) : q.version ? "create" : null;
+  const hrefFor = (id: Mode) => {
+    const p = new URLSearchParams({ mode: id });
+    for (const k of ["brand", "campaign", "version"] as const) if (q[k]) p.set(k, q[k]!);
+    return `/new?${p}`;
+  };
+  const current = MODES.find((m) => m.id === mode) ?? null;
+
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Add to MotionMind</h1>
+          <h1>New version</h1>
           <p className="lead">
-            Track a project you work on in HyperFrames Studio (or another editor) so every render is logged automatically, or create a new version
-            directly in the store.
+            {q.brand && q.campaign ? (
+              <>
+                For <span className="mono">{q.brand}/{q.campaign}</span>.{" "}
+              </>
+            ) : null}
+            {current ? "Not the right option? Pick another one below." : "How should this version get into MotionMind?"}
           </p>
         </div>
       </div>
-      <section className="panel">
-        <h2>Track a project (autolog)</h2>
-        <p className="muted small" style={{ marginBottom: 14 }}>
-          <code>motionmind track</code>: while <code>motionmind ui</code> or <code>motionmind watch</code> is running, every new file in a HyperFrames
-          project&rsquo;s <code>renders/</code> (or every new <code>.mp4</code> in an export folder) is copied along with a project snapshot, measured
-          (resolution, duration, LUFS) and logged as a new version with stage <code>staging</code>. The project folder is left untouched.
-        </p>
-        <TrackForm brands={brands} campaigns={names} brand={q.brand} campaign={q.campaign} />
-      </section>
-      <section className="panel section">
-        <h2>Create a new version in the store</h2>
-        <p className="muted small" style={{ marginBottom: 14 }}>
-          <code>motionmind init</code>: creates the campaign memory (TASTE/PROGRESS/LOG/plan/design.html) if missing, the{" "}
-          <code>runs/v&lt;N&gt;-&lt;slug&gt;/</code> folder, and a HyperFrames project in <code>src/</code>. Existing runs are never overwritten.
-        </p>
-        <InitForm brands={brands} campaigns={names} brand={q.brand ?? ""} campaign={q.campaign ?? ""} version={q.version ?? "v1-"} />
-      </section>
-      <section className="panel section">
-        <h2>Import a HyperFrames project</h2>
-        <p className="muted small" style={{ marginBottom: 14 }}>
-          <code>motionmind import</code> copies an existing project (e.g. from the HyperFrames desktop app or <code>npx hyperframes init</code>) into{" "}
-          <code>runs/&lt;version&gt;/src/</code> once, to continue in the store. The source folder is left untouched; <code>node_modules/</code>,{" "}
-          <code>renders/</code> and caches are skipped.
-        </p>
-        <ImportForm brands={brands} campaigns={names} />
-      </section>
+
+      <nav className="choice-grid" aria-label="Ways to add a version">
+        {MODES.map((m) => (
+          <Link key={m.id} href={hrefFor(m.id)} scroll={false} className={`choice ${mode === m.id ? "on" : ""}`} aria-current={mode === m.id ? "page" : undefined}>
+            <b>{m.title}</b>
+            <span>{m.when}</span>
+            <span className="choice-does">{m.does}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {mode === "track" && (
+        <section className="panel section">
+          <h2>Track a folder you already work in</h2>
+          <Details>
+            <code>motionmind track</code>: while <code>motionmind ui</code> or <code>motionmind watch</code> is running, every new file in a HyperFrames
+            project&rsquo;s <code>renders/</code> (or every new <code>.mp4</code> in an export folder) is copied along with a project snapshot, measured
+            (resolution, duration, LUFS) and logged as a new version with stage <code>staging</code>. The project folder is left untouched.
+          </Details>
+          <AutologNotice initial={{ ...autologStatus(store), tracked: store.readConfig().tracked.length }} />
+          <TrackForm brands={brands} campaigns={names} brand={q.brand} campaign={q.campaign} />
+        </section>
+      )}
+      {mode === "create" && (
+        <section className="panel section">
+          <h2>Start a new version here</h2>
+          <Details>
+            <code>motionmind init</code>: creates the campaign memory (TASTE/PROGRESS/LOG/plan/design.html) if missing, the{" "}
+            <code>runs/v&lt;N&gt;-&lt;name&gt;/</code> folder, and a HyperFrames project in <code>src/</code>. Existing versions are never overwritten.
+          </Details>
+          <InitForm brands={brands} campaigns={names} brand={q.brand ?? ""} campaign={q.campaign ?? ""} version={q.version ?? "v1-"} />
+        </section>
+      )}
+      {mode === "import" && (
+        <section className="panel section">
+          <h2>Copy in an existing project</h2>
+          <Details>
+            <code>motionmind import</code> copies an existing project (e.g. from the HyperFrames desktop app or <code>npx hyperframes init</code>) into{" "}
+            <code>runs/&lt;version&gt;/src/</code> once, to continue in the store. The source folder is left untouched; <code>node_modules/</code>,{" "}
+            <code>renders/</code> and caches are skipped.
+          </Details>
+          <ImportForm brands={brands} campaigns={names} brand={q.brand} campaign={q.campaign} />
+        </section>
+      )}
     </>
+  );
+}
+
+function Details({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="how">
+      <summary className="small">What happens exactly</summary>
+      <p className="muted small">{children}</p>
+    </details>
   );
 }

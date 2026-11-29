@@ -2,12 +2,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditForm, LogForm, LogImagesForm, PromoteForm, RenderForm } from "@/components/ActionForms";
 import { Markdown } from "@/components/Markdown";
+import { CopyPrompt } from "@/components/CopyPrompt";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { SafeZoneVideo } from "@/components/SafeZoneVideo";
 import { StagePill } from "@/components/StagePill";
+import { Term } from "@/components/Term";
+import { GLOSSARY } from "@/lib/glossary";
 import { qaIssues } from "@/core/qa";
 import { CATEGORIES } from "@/lib/categories";
-import { aspectOf, getRun, mediaUrl, readText } from "@/lib/hub";
+import { versionPrompts } from "@/lib/agent-prompts";
+import { aspectOf, getCampaign, getRun, mediaUrl, readText } from "@/lib/hub";
+import { renderKey, renderStartedAt } from "@/lib/renders";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +27,17 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
   const category = CATEGORIES.find((c) => c.id === run.kind) ?? null;
   const breakdown = readText(run.breakdown);
   const docs = run.docs.map((d) => ({ path: d, text: readText(d) ?? "" }));
-  const facts: [string, React.ReactNode][] = reg
+  const facts: [React.ReactNode, React.ReactNode][] = reg
     ? [
-        ["Run ID", <span className="mono">{reg.run_id}</span>],
+        ["ID", <span className="mono">{reg.run_id}</span>],
         ["Engine", reg.params.skill_engine],
         ["Resolution", m?.width ? (isImages ? `${m.images} image${m.images === 1 ? "" : "s"} · ${m.width}×${m.height} (${reg.params.aspect}${reg.params.mixed_sizes ? ", mixed sizes" : ""})` : `${m.width}×${m.height} (${aspect}) · ${m.fps} fps · ${m.duration_s} s`) : "—"],
         ["Size", m?.size_mb != null ? `${m.size_mb} MB` : "—"],
-        ["Loudness", isImages ? null : m?.has_audio ? `${m.integrated_lufs} LUFS · TP ${m.true_peak_dbfs} dBFS` : "no audio"],
+        [<Term key="l" k="lufs">Loudness</Term>, isImages ? null : m?.has_audio ? `${m.integrated_lufs} LUFS · TP ${m.true_peak_dbfs} dBFS` : "no audio"],
         ["Concept", reg.params.concept_name],
         ["Hook", reg.params.hook_copy],
         ["CTA", reg.params.cta_copy],
-        ["Safe area", reg.params.safe_area],
+        [<Term key="s" k="safeArea">Safe area</Term>, reg.params.safe_area],
         ["Color logic", reg.params.color_logic],
         ["Font", Array.isArray(reg.params.fonts) ? reg.params.fonts.join(", ") : reg.params.fonts],
         ["Source", reg.source && reg.source.kind !== "hub" ? <span className="mono small">{reg.source.kind} · {reg.source.file ?? reg.source.dir}</span> : null],
@@ -44,11 +49,12 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
       ]
     : [];
   const qa = reg && run.mp4 ? qaIssues(reg.metrics) : [];
+  const prompts = run.kind === "empty" ? [] : versionPrompts({ brand, campaign, version, aspect: aspect ?? null, review: run.review, nextVersion: getCampaign(brand, campaign)?.nextVersion ?? 1 });
 
   return (
     <>
       <div className="crumbs">
-        {category ? <Link href={category.href}>{category.label}</Link> : <Link href="/">All runs</Link>} /{" "}
+        {category ? <Link href={category.href}>{category.label}</Link> : <Link href="/">All versions</Link>} /{" "}
         <Link href={`/c/${brand}/${campaign}`}>{brand}/{campaign}</Link> / {version}
       </div>
       <div className="page-head">
@@ -59,7 +65,7 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
         <div className="inline-form">
           {run.kind === "image" && <span className="pill">image</span>}
           {(run.kind !== "image" || reg) && <StagePill stage={reg?.stage ?? null} />}
-          {reg && run.mp4 && (qa.length ? <span className="pill stage-staging">QA ✗</span> : <span className="pill stage-production">QA ✓</span>)}
+          {reg && run.mp4 && (qa.length ? <span className="pill pill-bad" title={GLOSSARY.qa}>QA ✗</span> : <span className="pill pill-ok" title={GLOSSARY.qa}>QA ✓</span>)}
           {run.design && (
             <a className="btn" href={mediaUrl(run.design)} target="_blank" rel="noreferrer">
               design.html ↗
@@ -90,7 +96,7 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
           ) : (
             <div className="empty">No output in this run yet.</div>
           )}
-          {run.kind !== "empty" && <ReviewPanel brand={brand} campaign={campaign} version={version} review={run.review} videoId={run.mp4 ? "run-video" : null} />}
+          {run.kind !== "empty" && <ReviewPanel brand={brand} campaign={campaign} version={version} review={run.review} videoId={run.mp4 ? "run-video" : null} fps={m?.fps ?? null} />}
         </div>
 
         <div>
@@ -98,28 +104,48 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
             <section className="panel">
               <h2>HyperFrames {run.hyperframes}</h2>
               <p className="muted small" style={{ marginBottom: 14 }}>
-                Project in <code>src/</code>. Edit visually in HyperFrames Studio (timeline, audio, variables); while it is open, the run is locked for agents
-                via <code>.editing.json</code>.
+                Edit this version visually in HyperFrames Studio (timeline, audio, variables). While it is open, agents leave this version alone; click
+                &ldquo;Done editing&rdquo; when you are finished.
               </p>
               {run.editing && (
                 <p className="small" style={{ marginBottom: 12 }}>
-                  <span className="pill stage-staging">editing</span> <span className="muted">since {run.editing.started_at} · port {run.editing.port}</span>
+                  <span className="pill pill-live">open in HyperFrames</span> <span className="muted">since {run.editing.started_at} · port {run.editing.port}</span>
                 </p>
               )}
               <EditForm brand={brand} campaign={campaign} version={version} editing={run.editing} />
               <div style={{ marginTop: 12 }}>
-                <RenderForm brand={brand} campaign={campaign} version={version} />
+                <RenderForm
+                  brand={brand}
+                  campaign={campaign}
+                  version={version}
+                  runningSince={renderStartedAt(renderKey(brand, campaign, version))}
+                  estimateS={m?.duration_s ?? null}
+                />
+              </div>
+            </section>
+          )}
+          {prompts.length > 0 && (
+            <section className="panel">
+              <h2>Next step with your agent</h2>
+              <p className="muted small" style={{ marginBottom: 14 }}>
+                Copy a prompt and paste it into Claude Code, Codex, … opened in this workspace. It follows the starter kits, so the workflow rules are
+                already in it.
+              </p>
+              <div className="prompt-list">
+                {prompts.map((p, i) => (
+                  <CopyPrompt key={p.id} prompt={p} primary={i === 0} />
+                ))}
               </div>
             </section>
           )}
           {reg ? (
             <section className="panel">
-              <h2>Registry</h2>
+              <h2>Details</h2>
               <dl className="kv">
                 {facts
                   .filter(([, v]) => v != null && v !== "" && v !== "—")
-                  .map(([k, v]) => (
-                    <div key={k} style={{ display: "contents" }}>
+                  .map(([k, v], i) => (
+                    <div key={i} style={{ display: "contents" }}>
                       <dt>{k}</dt>
                       <dd>{v}</dd>
                     </div>
@@ -147,33 +173,36 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
                 <p className="small" style={{ marginBottom: 12 }}>
                   {qa.length ? (
                     <>
-                      <span className="pill stage-staging">QA ✗ {qa.length} issue{qa.length === 1 ? "" : "s"}</span>{" "}
+                      <span className="pill pill-bad">QA ✗ {qa.length} issue{qa.length === 1 ? "" : "s"}</span>{" "}
                       <span className="muted">Promotion to production is blocked until fixed or forced.</span>
                     </>
                   ) : (
                     <>
-                      <span className="pill stage-production">QA ✓ passed</span> <span className="muted">Loudness and true peak within target.</span>
+                      <span className="pill pill-ok">QA ✓ passed</span>{" "}
+                      <span className="muted">
+                        <Term k="lufs">Loudness</Term> and <Term k="truePeak">true peak</Term> within target.
+                      </span>
                     </>
                   )}
                 </p>
               )}
-              <PromoteForm runId={reg.run_id} stage={reg.stage} qaIssues={qa} />
+              <PromoteForm runId={reg.run_id} version={version} stage={reg.stage} qaIssues={qa} />
             </section>
           ) : run.mp4 ? (
             <section className="panel">
-              <h2>Not logged to the registry yet</h2>
+              <h2>Not logged yet</h2>
               <p className="muted small" style={{ marginBottom: 14 }}>
-                Measures resolution, duration, LUFS/true peak and SHA-256, then adds the run to <code>registry.json</code> in the store. Logged runs
-                start as staging; production requires passing QA (−14 ±0.5 LUFS, true peak ≤ −1 dBFS) unless forced.
+                <Term k="log">Logging</Term> measures this video and gives it a stage, so it shows up in filters and Compare. It starts as{" "}
+                <Term k="staging">staging</Term>; production requires passing <Term k="qa">QA</Term> unless forced.
               </p>
               <LogForm brand={brand} campaign={campaign} version={version} defaultTitle={`${campaign} — ${version}`} defaultSkill={run.hyperframes ? `hyperframes ${run.hyperframes}` : "mp4"} />
             </section>
           ) : run.kind === "image" ? (
             <section className="panel">
-              <h2>Not logged to the registry yet</h2>
+              <h2>Not logged yet</h2>
               <p className="muted small" style={{ marginBottom: 14 }}>
-                Records the {run.images.length} image{run.images.length === 1 ? "" : "s"} in this run (size, aspect ratio, SHA-256) in{" "}
-                <code>registry.json</code>, so the deliverable gets a stage like a video: staging, then production when it is the one that is posted.
+                <Term k="log">Logging</Term> records the {run.images.length} image{run.images.length === 1 ? "" : "s"} in this version (size, aspect
+                ratio, file hash) so the set gets a stage like a video: staging, then production when it is the one that is posted.
               </p>
               <LogImagesForm brand={brand} campaign={campaign} version={version} defaultTitle={`${campaign} — ${version}`} />
             </section>
@@ -183,7 +212,9 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
 
       {run.sheet && (
         <section className="panel section sheet">
-          <h2>Contact sheet</h2>
+          <h2>
+            <Term k="contactSheet">Contact sheet</Term>
+          </h2>
           <a href={mediaUrl(run.sheet)} target="_blank" rel="noreferrer">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={mediaUrl(run.sheet)} alt="Contact sheet" loading="lazy" />
@@ -225,7 +256,7 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
 
       <section className="panel section">
         <details>
-          <summary>Files in this run ({run.files.length})</summary>
+          <summary>Files in this version ({run.files.length})</summary>
           <ul className="files mono">
             {run.files.map((f) => (
               <li key={f}>

@@ -41,6 +41,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         registeredLabel,
         stage: reg?.stage ?? "not logged",
         mp4Url: mediaUrl(r.mp4!),
+        fps: m?.fps ?? null,
         fields,
       };
     });
@@ -53,7 +54,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <div>
           <h1>Compare</h1>
           <p className="lead">
-            Play two versions side by side with synced play/seek; rows that differ are highlighted amber. Runs are listed by campaign,
+            Play two versions side by side with synced play/seek; rows that differ are marked &ldquo;changed&rdquo;. Versions are listed by campaign,
             newest logged first; picking A suggests B from the same campaign.
           </p>
         </div>

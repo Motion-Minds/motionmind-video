@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditForm, RenderForm, TrackForm, UntrackForm } from "@/components/ActionForms";
+import { AutologNotice } from "@/components/AutologStatus";
+import { CopyPromptButton } from "@/components/CopyPrompt";
 import { Markdown } from "@/components/Markdown";
+import { Term } from "@/components/Term";
 import { RunsGallery } from "@/components/RunsGallery";
 import { toCard } from "@/lib/cards";
 import { categoryLabel } from "@/lib/categories";
-import { stamp } from "@/core/store";
-import { campaignCategories, getCampaign, listBrands, mediaUrl } from "@/lib/hub";
+import { autologStatus, stamp } from "@/core/store";
+import { renderKey, renderStartedAt } from "@/lib/renders";
+import { campaignPrompt } from "@/lib/agent-prompts";
+import { aspectOf, campaignCategories, getCampaign, listBrands, mediaUrl, store } from "@/lib/hub";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +41,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
               plan/design.html ↗
             </a>
           )}
+          {(() => {
+            const latest = c.runs.find((r) => r.kind !== "empty");
+            const p = campaignPrompt({ brand, campaign, nextVersion: c.nextVersion, aspect: latest ? (aspectOf(latest) ?? null) : null });
+            return p && <CopyPromptButton prompt={p} />;
+          })()}
           <Link className="btn primary" href={`/new?brand=${brand}&campaign=${campaign}&version=v${c.nextVersion}-`}>
             + v{c.nextVersion}
           </Link>
@@ -58,21 +68,21 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
           <>
             <h2>Tracked project</h2>
             <p className="muted small" style={{ marginBottom: 14 }}>
-              <code>{c.tracked.dir}</code> · {c.tracked.engine} · {Date.parse(c.tracked.since) === 0 ? "including existing renders" : `since ${stamp(new Date(c.tracked.since))}`}. Every new render{" "}
-              {c.tracked.engine === "hyperframes" ? <>in <code>renders/</code></> : <>(.mp4)</>} is logged as a new <code>staging</code> version while <code>motionmind ui</code> /{" "}
-              <code>motionmind watch</code> is running.
+              <code>{c.tracked.dir}</code> · {c.tracked.engine === "hyperframes" ? "HyperFrames project" : ".mp4 export folder"} ·{" "}
+              {Date.parse(c.tracked.since) === 0 ? "including renders made before tracking" : `tracked since ${stamp(new Date(c.tracked.since))}`}.
             </p>
+            <AutologNotice initial={{ ...autologStatus(store), tracked: store.readConfig().tracked.length }} />
             <div className="inline-form" style={{ alignItems: "flex-start" }}>
               {c.tracked.engine === "hyperframes" && <EditForm brand={brand} campaign={campaign} version="" editing={c.editing} />}
-              {c.tracked.engine === "hyperframes" && <RenderForm brand={brand} campaign={campaign} version="" />}
-              <UntrackForm brand={brand} campaign={campaign} />
+              {c.tracked.engine === "hyperframes" && <RenderForm brand={brand} campaign={campaign} version="" runningSince={renderStartedAt(renderKey(brand, campaign, ""))} />}
+              <UntrackForm brand={brand} campaign={campaign} dir={c.tracked.dir} />
             </div>
           </>
         ) : (
           <details>
-            <summary>Track an external project (autolog)</summary>
+            <summary>Track a folder you work in</summary>
             <p className="muted small" style={{ margin: "12px 0 14px" }}>
-              Track a HyperFrames project folder or an export folder so every render lands in this campaign automatically.
+              Point this campaign at a HyperFrames project or an export folder; every new render there becomes a version here automatically (<Term k="autolog">autolog</Term>).
             </p>
             <TrackForm brands={listBrands()} campaigns={[campaign]} brand={brand} campaign={campaign} />
           </details>
@@ -88,7 +98,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
 
       <section className="section">
         <h2>Versions</h2>
-        {c.runs.length ? <RunsGallery runs={c.runs.map(toCard)} /> : <div className="empty">No runs yet.</div>}
+        {c.runs.length ? <RunsGallery runs={c.runs.map(toCard)} /> : <div className="empty">No versions yet.</div>}
       </section>
     </>
   );

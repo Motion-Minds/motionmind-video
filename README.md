@@ -14,9 +14,9 @@ studio that works like MLflow for renders.
 [![Engine](https://img.shields.io/badge/engine-HyperFrames-c9f24d?style=flat-square&labelColor=0e0f11)](https://github.com/heygen-com/hyperframes)
 [![Works with](https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Gemini%20CLI%20%C2%B7%20OpenCode-c9f24d?style=flat-square&labelColor=0e0f11)](#install)
 
-<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/walkthrough.gif" alt="30-second walkthrough: install and setup, brief the agent and pick a concept, approve the storyboard, the agent builds, checks and renders, then review, compare and promote in MotionMind Studio" width="100%">
+<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/walkthrough.gif" alt="30-second walkthrough: install and setup, brief the agent and pick a concept, approve the storyboard, the agent builds, checks and renders, then review, hand the next step back to the agent, compare and promote in MotionMind Studio" width="100%">
 
-<sub>30-second walkthrough · <a href="https://github.com/Motion-Minds/motionmind-video/blob/main/docs/gallery/walkthrough.mp4">MP4 with sound (0.8 MB)</a> · made with MotionMind itself</sub>
+<sub>30-second walkthrough · <a href="https://github.com/Motion-Minds/motionmind-video/blob/main/docs/gallery/walkthrough.mp4">MP4 with sound (0.9 MB)</a> · made with MotionMind itself</sub>
 
 [What you get](#what-you-get) · [Quick start](#quick-start) · [Step by step](#step-by-step) · [Workflow](#workflow) · [Example prompts](#example-prompts) · [Studio](#the-studio) · [Install](#install) · [FAQ](#faq)
 
@@ -45,7 +45,7 @@ MotionMind gives the agent a **production process** and gives you a **record of 
 |---|---|---|
 | 🧠 | **`motionmind` skill** | Four-gate workflow, HyperFrames rules, motion and sound guidance, QA checklist, screen-demo kit. Works with any agent that reads `SKILL.md`. |
 | ⌨️ | **`motionmind` CLI** | `setup`, `init`, `render`, `log`, `promote`, `review`, `track`, `compare`, `music`, `sfx`, `doctor`. The agent calls it; you can too. |
-| 🖥️ | **Studio** (`motionmind ui`) | Dashboard at `127.0.0.1:4310`: every version with player, 4:5 safe-area overlay, contact sheet, LUFS and QA status, parameters, stages, review comments and verdicts, compare, docs. |
+| 🖥️ | **Studio** (`motionmind ui`) | Dashboard at `127.0.0.1:4310`: every version with player, 4:5 safe-area overlay, contact sheet, LUFS and QA status, parameters, stages, review comments and verdicts, compare, copy-as-prompt for your agent, docs. |
 | 💬 | **Review** | Comments pinned to a moment in the video, resolve, **Approve / Request changes**; stored next to the version and read by the agent with `motionmind review`. |
 | 🖼️ | **Image deliverables** | Carousels, covers and thumbnails are versions too: `motionmind log <folder>` records count, size, aspect ratio and checksum, with the same stages and promote. |
 | 🎵 | **Music bed** | `motionmind music`: deterministic, sample-free 120 BPM beds with sections (tense, calm, groove, lift, outro), bells and ducking. |
@@ -96,7 +96,7 @@ Expect a few rounds of conversation, not a one-shot: the agent stops at each gat
 
 ## Step by step
 
-Real recordings of MotionMind 0.3.1 on the *Demo Coffee* brand that ships in `shared/brands/demo/`: two versions made
+Real recordings of MotionMind on the *Demo Coffee* brand (steps 1–4 from 0.3.1; the Studio steps 5–6 from the current release) that ships in `shared/brands/demo/`: two versions made
 with the agent already exist (`v1-steam` in production, `v2-first-sip` in staging), and an editor has exported a new
 cut. Every step below is a plain CLI command or a Studio click; your agent runs the same commands.
 
@@ -121,11 +121,11 @@ steps are written to the campaign's `LOG.md`.
 <img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/steps/4-track.gif" alt="motionmind track an export folder, a new file is autologged as a staging version" width="100%">
 
 **5. Review in the Studio.** `motionmind ui`, then open a version: player, QA status, loudness, the 4:5 safe-area
-overlay, stage.
+overlay, stage, and a ready-made prompt to hand the next step to your agent.
 
-<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/steps/5-studio.gif" alt="MotionMind Studio: all runs, then a run page with QA pill, loudness and the 4:5 safe-zone overlay while the video plays" width="100%">
+<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/steps/5-studio.gif" alt="MotionMind Studio: all versions, then a version page with QA pill, loudness and the 4:5 safe-zone overlay while the video plays" width="100%">
 
-**6. Compare.** The run's **Compare** button opens it next to its previous version, picked automatically; play both
+**6. Compare.** A version's **Compare** button opens it next to its previous version, picked automatically; play both
 in sync and read what changed.
 
 <img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/steps/6-compare.gif" alt="Compare page: B is suggested as the version before A, both videos play in sync, the diff table highlights changes" width="100%">
@@ -199,17 +199,17 @@ Revise acme/launch-15s v2: the CTA is too small and the second scene is rushed. 
 
 <table>
 <tr>
-<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-runs.jpg" alt="All runs with stage, resolution and loudness"><br><b>All runs</b><br><sub>Every version with stage, resolution, loudness and engine, filtered by campaign or stage.</sub></td>
-<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-compare.jpg" alt="Two versions side by side"><br><b>Compare</b><br><sub>Two versions played in sync, with a table of what changed: parameters, loudness, size. Pick A and B is suggested (its previous version); runs are listed by campaign, newest logged first.</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-runs.jpg" alt="All versions with stage, resolution and loudness"><br><b>All versions</b><br><sub>Every version with stage, resolution, loudness and engine, filtered by campaign or stage (the filter is kept in the URL; KPI tiles filter too).</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-compare.jpg" alt="Two versions side by side"><br><b>Compare</b><br><sub>Two versions played in sync, with a table of what changed: parameters, loudness, size. Pick A and B is suggested (its previous version); versions are listed by campaign, newest logged first.</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-run.jpg" alt="One run with player and registry"><br><b>Run page</b><br><sub>Player with 4:5 safe-area overlay, contact sheet, breakdown, parameters, stage, Edit in HyperFrames, Render, and a Review panel: comments at a video time (click to jump), resolve, Approve / Request changes.</sub></td>
+<td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-run.jpg" alt="One version with player and details"><br><b>Version page</b><br><sub>Player with 4:5 safe-area overlay, contact sheet, breakdown, parameters, stage, Edit in HyperFrames, Render, <b>Next step with your agent</b> (copy a prompt that revises this version from its open review notes, or starts the next version), and a Review panel: comments at a video time (click to jump), resolve, Approve / Request changes, keyboard shortcuts.</sub></td>
 <td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-docs.jpg" alt="Skill documentation inside the Studio"><br><b>Docs</b><br><sub>The skill and its references, readable by you exactly as the agent reads them. Plus a Starter kit that turns a brief into a prompt.</sub></td>
 </tr>
 </table>
 
-**Images.** Runs without an `.mp4` that hold `.png`/`.jpg`/`.webp` files (carousels, covers, thumbnails) have their
-own page. Log one with `motionmind log <run folder or export folder> --campaign b/c` or the form on its run page and it
+**Images.** Versions without an `.mp4` that hold `.png`/`.jpg`/`.webp` files (carousels, covers, thumbnails) have their
+own page. Log one with `motionmind log <run folder or export folder> --campaign b/c` or the form on its version page and it
 gets a stage like a video: the format is the most common aspect ratio among its files (4:5, 1.91:1, …), there is no
 loudness gate, and promoting images archives only the previous production images of that ratio — never the
 campaign's video.
@@ -319,7 +319,7 @@ one-liner and the Claude Code plugin route.
 | `motionmind log <image\|folder> --campaign b/c [--title …] [--stage …]` | record an image deliverable (carousel, cover, thumbnail) as a version: a run folder is logged in place, other folders are copied; same stages and promote, no loudness QA |
 | `motionmind track <dir> --campaign b/c [--backfill]` · `untrack` · `tracked` · `watch [--once]` | autolog renders of a project you edit elsewhere |
 | `motionmind promote <run_id> --stage production\|staging\|archived [--force] [--campaign b/c]` · `list` · `compare <a> <b> [--campaign b/c]` | registry operations; production requires passing QA |
-| `motionmind review b/c <version> [--comment "…" --at <s>] [--resolve <id>] [--approve\|--request-changes --note "…"]` | the version's review: comments pinned to a video time and a verdict, also left from the Studio run page |
+| `motionmind review b/c <version> [--comment "…" --at <s>] [--resolve <id>] [--approve\|--request-changes --note "…"]` | the version's review: comments pinned to a video time and a verdict, also left from the Studio version page |
 | `motionmind music --out x.wav --duration 15 --sections "0:tense,2:groove,5:outro"` | deterministic music bed; section numbers are bars (0-based), not seconds |
 | `motionmind sfx list [--query]` · `sfx scan` | SFX catalogue (built-in CC0 pack, or your library) |
 
