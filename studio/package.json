@@ -1,6 +1,6 @@
 {
   "name": "motionmind",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Make videos with your AI coding agent (HyperFrames) and track every version: agent skill, CLI and a local studio — MLflow-style.",
   "keywords": [
     "video",
@@ -63,15 +63,15 @@
     "prepack": "node -e \"const fs = require('fs'); fs.copyFileSync('README.npm.md', 'README.md'); for (const f of ['LICENSE', 'NOTICE.md']) fs.copyFileSync('../' + f, f)\" && npm run build"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "marked": "18.1.2",
+    "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "marked": "18.1.2"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0"
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
   }
 }

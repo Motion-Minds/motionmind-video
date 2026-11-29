@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 Studio usability pass, from three rounds of a heuristic review.
+
+- Next.js 16.4.3 → 16.4.6 (security advisory; `next build`, and so `npm publish`, refused the old version).
 
 - **Status you can see.** The sidebar shows **Autolog on / off**: `motionmind ui` and `motionmind watch` now write a
   heartbeat (`.autolog.json` in the store, removed on exit), and tracked campaigns say plainly when new renders are not
