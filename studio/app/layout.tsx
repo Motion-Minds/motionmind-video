@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/FlashToast";
 import { Sidebar } from "@/components/Sidebar";
 import type { Category } from "@/lib/categories";
-import { listCampaigns } from "@/lib/hub";
+import { autologStatus } from "@/core/store";
+import { listCampaigns, store } from "@/lib/hub";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MotionMind Studio",
-  description: "Run registry, campaign memory and render review for the MotionMind hub.",
+  description: "Version tracking, campaign memory and render review for the MotionMind hub.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -26,8 +28,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               campaigns: campaigns.length,
             }}
             runCategories={runCategories}
+            autolog={{ ...autologStatus(store), tracked: store.readConfig().tracked.length }}
           />
           <main>{children}</main>
+          <FlashToast />
         </div>
       </body>
     </html>

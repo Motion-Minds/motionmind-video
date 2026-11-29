@@ -1,23 +1,76 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { editRun, importRun, initRun, logImageRun, logRun, promoteRun, renderRun, trackProject, untrackProject, type ActionState } from "@/app/actions";
+import { flashing } from "./Flash";
 import { QA_LUFS, QA_LUFS_TOLERANCE, QA_TRUE_PEAK_MAX } from "@/core/qa";
 import type { EditLock, Stage } from "@/lib/hub";
 
-function Result({ state, linkLabel = "Open new run →" }: { state: ActionState; linkLabel?: string | null }) {
+/**
+ * Success: one plain sentence, the lines that need attention, then the CLI's own output folded away. Errors: the first
+ * line is the message; a long tail (e.g. a failed render's log) is folded the same way.
+ */
+export function Result({ state, linkLabel = "Open new version →" }: { state: ActionState; linkLabel?: string | null }) {
   if (!state) return null;
+  const [first, ...rest] = state.output.split("\n");
+  const headline = state.ok ? (state.summary ?? first) : first;
+  const details = state.ok ? (state.summary ? state.output : rest.join("\n")) : rest.join("\n");
   return (
-    <div className={`result ${state.ok ? "ok" : "err"}`}>
-      {state.output}
+    <div className={`result human ${state.ok ? "ok" : "err"}`} role={state.ok ? "status" : "alert"}>
+      <p className="result-head">
+        {state.ok ? "✓ " : ""}
+        {headline}
+      </p>
+      {state.notes?.map((n) => (
+        <p key={n} className="result-note">
+          {n}
+        </p>
+      ))}
       {state.ok && state.href && linkLabel && (
-        <>
-          {"\n\n"}
-          <Link href={state.href} style={{ textDecoration: "underline" }} target={state.href.startsWith("http") ? "_blank" : undefined}>
-            {linkLabel}
-          </Link>
-        </>
+        <Link href={state.href} className="result-link" target={state.href.startsWith("http") ? "_blank" : undefined}>
+          {linkLabel}
+        </Link>
       )}
+      {details.trim() && (
+        <details className="result-details">
+          <summary>Technical details</summary>
+          <pre>{details.trim()}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** Same rule as the server (and the Starter Kit): lowercase, spaces become hyphens, anything else is dropped while typing. */
+function slugify(e: React.ChangeEvent<HTMLInputElement>) {
+  const el = e.currentTarget;
+  const clean = el.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+  if (clean !== el.value) el.value = clean;
+}
+
+const SLUG_TITLE = "Lowercase letters, digits and hyphens, e.g. promo-15s";
+const VERSION_TITLE = "v + a number, optionally followed by a short name, e.g. v1 or v1-first-cut";
+
+function SlugField(props: { name: string; label: string; list: string; defaultValue?: string; placeholder: string }) {
+  return (
+    <label className="field">
+      {props.label}
+      <input name={props.name} list={props.list} defaultValue={props.defaultValue} placeholder={props.placeholder} required onChange={slugify} pattern="[a-z0-9][a-z0-9\-]*" title={SLUG_TITLE} />
+    </label>
+  );
+}
+
+/** Primary submit with the CLI equivalent beside it, for people who script the same step. */
+function Submit({ pending, label, pendingLabel, cli }: { pending: boolean; label: string; pendingLabel: string; cli: string }) {
+  return (
+    <div className="inline-form">
+      <button className="btn primary" disabled={pending}>
+        {pending ? pendingLabel : label}
+      </button>
+      <span className="cli-hint">
+        CLI: <code>{cli}</code>
+      </span>
     </div>
   );
 }
@@ -26,19 +79,18 @@ function RunFields(props: { brands: string[]; campaigns: string[]; brand: string
   return (
     <>
       <div className="form-row">
-        <label className="field">
-          Brand
-          <input name="brand" list={`brands-${props.idSuffix}`} defaultValue={props.brand} placeholder="demo" required />
-        </label>
-        <label className="field">
-          Campaign
-          <input name="campaign" list={`campaigns-${props.idSuffix}`} defaultValue={props.campaign} placeholder="ai-agent-reel-15s" required />
-        </label>
+        <SlugField name="brand" label="Brand" list={`brands-${props.idSuffix}`} defaultValue={props.brand} placeholder="demo" />
+        <SlugField name="campaign" label="Campaign" list={`campaigns-${props.idSuffix}`} defaultValue={props.campaign} placeholder="ai-agent-reel-15s" />
         <label className="field">
           Version
-          <input name="version" defaultValue={props.version} placeholder="v1-first-cut" required pattern="v[0-9]+(-[a-z0-9][a-z0-9-]*)?" />
+          {/* A trailing hyphen is allowed here: the pre-filled "v1-" is stripped to "v1" on submit if no name is typed. */}
+          <input name="version" defaultValue={props.version} placeholder="v1-first-cut" required onChange={slugify} pattern="v[0-9]+(-[a-z0-9\-]*)?" title={VERSION_TITLE} />
         </label>
       </div>
+      <p className="field-hint">
+        Lowercase letters, digits and hyphens. Give the version a short name after the number, e.g. <code>v1-first-cut</code>. Left without a name it
+        becomes <code>v1</code>, or the next free number if v1 already exists.
+      </p>
       <datalist id={`brands-${props.idSuffix}`}>{props.brands.map((b) => <option key={b} value={b} />)}</datalist>
       <datalist id={`campaigns-${props.idSuffix}`}>{props.campaigns.map((c) => <option key={c} value={c} />)}</datalist>
     </>
@@ -86,22 +138,88 @@ export function EditForm(props: { brand: string; campaign: string; version: stri
 }
 
 /** Render a run's src/ (version given) or the tracked project (version empty; the render is logged as a new run). */
-export function RenderForm(props: { brand: string; campaign: string; version: string }) {
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/**
+ * `runningSince` comes from the server: a render this Studio is already running for the target (e.g. after a reload).
+ * `estimateS` is the video length, the usual ballpark for a HyperFrames render; there is no real percentage to show.
+ */
+export function RenderForm(props: { brand: string; campaign: string; version: string; runningSince?: number | null; estimateS?: number | null }) {
+  const { brand, campaign, version } = props;
+  const router = useRouter();
   const [state, action, pending] = useActionState(renderRun, null);
+  const [startedHere, setStartedHere] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [cancel, setCancel] = useState<"idle" | "sending" | string>("idle");
+  const since = pending ? startedHere : (props.runningSince ?? null);
+
+  useEffect(() => {
+    if (since == null) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [since]);
+  // Started before this page loaded: the result arrives on the server only, so refresh until it is gone.
+  useEffect(() => {
+    if (pending || props.runningSince == null) return;
+    const id = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(id);
+  }, [pending, props.runningSince, router]);
+
+  const stop = async () => {
+    setCancel("sending");
+    const res = await fetch("/api/render/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brand, campaign, version }) }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+    if (body?.ok) {
+      setCancel("idle");
+      if (!pending) router.refresh();
+    } else setCancel(body?.message ?? "Could not reach the Studio to cancel.");
+  };
+
+  const elapsed = since == null ? 0 : now - since;
+  const estimateMs = props.estimateS ? props.estimateS * 1000 : null;
   return (
-    <form action={action} className="form">
+    <form action={action} onSubmit={() => (setStartedHere(Date.now()), setCancel("idle"))} className="form">
       <RunTarget {...props} />
-      <div>
-        <button className="btn" disabled={pending}>
-          {pending ? "Rendering… (±30 s per 30 s of video)" : props.version ? "Render video.mp4 + contact sheet" : "Render & log as a new run"}
-        </button>
-      </div>
-      <Result state={state} />
+      {since == null ? (
+        <div>
+          <button className="btn">{version ? "Render video.mp4 + contact sheet" : "Render & log as a new version"}</button>
+        </div>
+      ) : (
+        <div className="render-status" role="status" aria-live="polite">
+          <div className="render-line">
+            <span className="spinner" aria-hidden />
+            <b>Rendering…</b>
+            <span className="mono small">{clock(elapsed)}</span>
+            <span className="muted small">
+              {estimateMs
+                ? elapsed < estimateMs
+                  ? `usually about ${clock(estimateMs)} for this ${props.estimateS} s video`
+                  : "taking longer than usual; still working"
+                : "usually about as long as the video itself"}
+            </span>
+            <button type="button" className="btn" onClick={stop} disabled={cancel === "sending"}>
+              {cancel === "sending" ? "Cancelling…" : "Cancel render"}
+            </button>
+          </div>
+          {estimateMs && (
+            <div className="render-bar" aria-hidden>
+              <i style={{ width: `${Math.min(95, (elapsed / estimateMs) * 100)}%` }} />
+            </div>
+          )}
+          <span className="muted small">You can leave this page; the render keeps going and this page updates when it is done.</span>
+          {cancel !== "idle" && cancel !== "sending" && <div className="result err">{cancel}</div>}
+        </div>
+      )}
+      {!pending && <Result state={state} />}
     </form>
   );
 }
 
-export function ImportForm(props: { brands: string[]; campaigns: string[] }) {
+export function ImportForm(props: { brands: string[]; campaigns: string[]; brand?: string; campaign?: string }) {
   const [state, action, pending] = useActionState(importRun, null);
   return (
     <form action={action} className="form">
@@ -109,12 +227,8 @@ export function ImportForm(props: { brands: string[]; campaigns: string[] }) {
         HyperFrames project folder (contains index.html)
         <input name="source" placeholder="~/Movies/HyperFrames/my-video" required />
       </label>
-      <RunFields {...props} brand="" campaign="" version="v1-" idSuffix="import" />
-      <div>
-        <button className="btn primary" disabled={pending}>
-          {pending ? "Importing…" : "Import into a new run (motionmind import)"}
-        </button>
-      </div>
+      <RunFields brands={props.brands} campaigns={props.campaigns} brand={props.brand ?? ""} campaign={props.campaign ?? ""} version="v1-" idSuffix="import" />
+      <Submit pending={pending} label="Import as a new version" pendingLabel="Importing…" cli="motionmind import" />
       <Result state={state} />
     </form>
   );
@@ -122,7 +236,7 @@ export function ImportForm(props: { brands: string[]; campaigns: string[] }) {
 
 /** Track an external project folder: every new render (HyperFrames renders/ or any .mp4 export) becomes a run. */
 export function TrackForm(props: { brands: string[]; campaigns: string[]; brand?: string; campaign?: string }) {
-  const [state, action, pending] = useActionState(trackProject, null);
+  const [state, action, pending] = useActionState(flashing(trackProject, "Open campaign →"), null);
   return (
     <form action={action} className="form">
       <label className="field">
@@ -130,15 +244,10 @@ export function TrackForm(props: { brands: string[]; campaigns: string[]; brand?
         <input name="dir" placeholder="~/Movies/HyperFrames/my-video" required />
       </label>
       <div className="form-row">
-        <label className="field">
-          Brand
-          <input name="brand" list="brands-track" defaultValue={props.brand} placeholder="demo" required />
-        </label>
-        <label className="field">
-          Campaign
-          <input name="campaign" list="campaigns-track" defaultValue={props.campaign} placeholder="promo-15s" required />
-        </label>
+        <SlugField name="brand" label="Brand" list="brands-track" defaultValue={props.brand} placeholder="demo" />
+        <SlugField name="campaign" label="Campaign" list="campaigns-track" defaultValue={props.campaign} placeholder="promo-15s" />
       </div>
+      <p className="field-hint">Lowercase letters, digits and hyphens.</p>
       <datalist id="brands-track">{props.brands.map((b) => <option key={b} value={b} />)}</datalist>
       <datalist id="campaigns-track">{props.campaigns.map((c) => <option key={c} value={c} />)}</datalist>
       <label className="skill-opt" style={{ maxWidth: 520 }}>
@@ -148,28 +257,44 @@ export function TrackForm(props: { brands: string[]; campaigns: string[]; brand?
           Without this, only renders made from now on are logged.
         </span>
       </label>
-      <div>
-        <button className="btn primary" disabled={pending}>
-          {pending ? "Saving…" : "Track project (motionmind track)"}
-        </button>
-      </div>
-      <Result state={state} linkLabel="Open campaign →" />
+      <Submit pending={pending} label="Start tracking this folder" pendingLabel="Saving…" cli="motionmind track" />
+      {/* Success shows as a toast: on a campaign page this form is replaced by the tracked project. */}
+      <Result state={state?.ok ? null : state} />
     </form>
   );
 }
 
-export function UntrackForm({ brand, campaign }: { brand: string; campaign: string }) {
-  const [state, action, pending] = useActionState(untrackProject, null);
+/** Stopping is easy to do by accident and silently ends autolog, so it asks once, inline, before it happens. */
+export function UntrackForm({ brand, campaign, dir }: { brand: string; campaign: string; dir: string }) {
+  const [state, action, pending] = useActionState(flashing(untrackProject), null);
+  const [asking, setAsking] = useState(false);
   return (
     <form action={action} className="form">
       <input type="hidden" name="brand" value={brand} />
       <input type="hidden" name="campaign" value={campaign} />
-      <div>
-        <button className="btn" disabled={pending}>
-          {pending ? "Saving…" : "Stop tracking"}
-        </button>
-      </div>
-      <Result state={state} linkLabel={null} />
+      {asking ? (
+        <div className="confirm" role="alertdialog" aria-label="Stop tracking this folder?">
+          <span>
+            <b>Stop tracking this folder?</b> Versions already logged stay. New renders in <code>{dir}</code> are no longer added until you track it
+            again.
+          </span>
+          <div className="inline-form">
+            <button className="btn" disabled={pending}>
+              {pending ? "Saving…" : "Yes, stop tracking"}
+            </button>
+            <button type="button" className="btn" onClick={() => setAsking(false)} disabled={pending} autoFocus>
+              Keep tracking
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <button type="button" className="btn" onClick={() => setAsking(true)}>
+            Stop tracking
+          </button>
+        </div>
+      )}
+      <Result state={state?.ok ? null : state} />
     </form>
   );
 }
@@ -186,26 +311,68 @@ function ForceQa({ label }: { label: string }) {
   );
 }
 
-export function PromoteForm({ runId, stage, qaIssues }: { runId: string; stage: Stage; qaIssues: string[] }) {
+/** Stages in lifecycle order, the same in every stage picker. */
+const STAGE_OPTIONS: Stage[] = ["staging", "production", "archived"];
+
+/** Moving to archived, or out of production, changes what counts as live: those ask once before saving. */
+function stageWarning(from: Stage, to: Stage, label: string): string | null {
+  if (to === from) return null;
+  if (to === "archived") return `Archive ${label}? It is kept for reference, but its video is frozen: changing it means making a new version.`;
+  if (from === "production") return `Take ${label} out of production? It is the version marked as live; it moves to ${to}.`;
+  return null;
+}
+
+export function PromoteForm({ runId, version, stage, qaIssues }: { runId: string; version: string; stage: Stage; qaIssues: string[] }) {
   const [state, action, pending] = useActionState(promoteRun, null);
+  const [to, setTo] = useState<Stage>(stage);
+  const [asking, setAsking] = useState(false);
+  const warning = stageWarning(stage, to, version);
+  useEffect(() => {
+    setTo(stage);
+    setAsking(false);
+  }, [stage]);
   return (
     <form action={action} className="form">
       <input type="hidden" name="run_id" value={runId} />
       <div className="inline-form">
-        <select name="stage" defaultValue={stage}>
-          <option value="production">production</option>
-          <option value="staging">staging</option>
-          <option value="archived">archived</option>
+        <select name="stage" value={to} onChange={(e) => (setTo(e.target.value as Stage), setAsking(false))} aria-label="Stage">
+          {STAGE_OPTIONS.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
         </select>
-        <button className="btn" disabled={pending}>
-          {pending ? "Saving…" : "Change stage"}
-        </button>
+        {warning ? (
+          <button type="button" className="btn" disabled={pending || asking} onClick={() => setAsking(true)}>
+            Change stage
+          </button>
+        ) : (
+          <button className="btn" disabled={pending || to === stage}>
+            {pending ? "Saving…" : "Change stage"}
+          </button>
+        )}
       </div>
+      {asking && warning && (
+        <div className="confirm" role="alertdialog" aria-label={warning}>
+          <span>
+            <b>{warning.split("?")[0]}?</b>
+            {warning.split("?").slice(1).join("?")}
+          </span>
+          <div className="inline-form">
+            <button className="btn" disabled={pending}>
+              {pending ? "Saving…" : `Yes, move to ${to}`}
+            </button>
+            <button type="button" className="btn" onClick={() => setAsking(false)} disabled={pending} autoFocus>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {qaIssues.length > 0 && (
         <>
           <div className="run-meta">
             {qaIssues.map((issue) => (
-              <span key={issue} className="pill stage-staging">
+              <span key={issue} className="pill pill-bad">
                 {issue}
               </span>
             ))}
@@ -213,13 +380,13 @@ export function PromoteForm({ runId, stage, qaIssues }: { runId: string; stage: 
           <ForceQa label="Promote to production despite QA issues" />
         </>
       )}
-      <Result state={state} />
+      <Result state={state} linkLabel={null} />
     </form>
   );
 }
 
 export function LogForm(props: { brand: string; campaign: string; version: string; defaultTitle: string; defaultSkill: string }) {
-  const [state, action, pending] = useActionState(logRun, null);
+  const [state, action, pending] = useActionState(flashing(logRun), null);
   const [stage, setStage] = useState("staging");
   return (
     <form action={action} className="form">
@@ -234,9 +401,11 @@ export function LogForm(props: { brand: string; campaign: string; version: strin
         <label className="field">
           Stage
           <select name="stage" value={stage} onChange={(e) => setStage(e.target.value)}>
-            <option value="staging">staging</option>
-            <option value="production">production</option>
-            <option value="archived">archived</option>
+            {STAGE_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
         </label>
         <label className="field">
@@ -263,18 +432,14 @@ export function LogForm(props: { brand: string; campaign: string; version: strin
         <input name="notes" />
       </label>
       {stage === "production" && <ForceQa label="Log as production even if QA fails" />}
-      <div>
-        <button className="btn primary" disabled={pending}>
-          {pending ? "Measuring & logging…" : "Log to registry (motionmind log)"}
-        </button>
-      </div>
-      <Result state={state} />
+      <Submit pending={pending} label="Log this version" pendingLabel="Measuring & logging…" cli="motionmind log" />
+      <Result state={state?.ok ? null : state} />
     </form>
   );
 }
 
 export function LogImagesForm(props: { brand: string; campaign: string; version: string; defaultTitle: string }) {
-  const [state, action, pending] = useActionState(logImageRun, null);
+  const [state, action, pending] = useActionState(flashing(logImageRun), null);
   return (
     <form action={action} className="form">
       {(["brand", "campaign", "version"] as const).map((k) => (
@@ -288,9 +453,11 @@ export function LogImagesForm(props: { brand: string; campaign: string; version:
         <label className="field">
           Stage
           <select name="stage" defaultValue="staging">
-            <option value="staging">staging</option>
-            <option value="production">production</option>
-            <option value="archived">archived</option>
+            {STAGE_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -312,12 +479,8 @@ export function LogImagesForm(props: { brand: string; campaign: string; version:
         Notes
         <input name="notes" />
       </label>
-      <div>
-        <button className="btn primary" disabled={pending}>
-          {pending ? "Logging…" : "Log images to registry (motionmind log)"}
-        </button>
-      </div>
-      <Result state={state} />
+      <Submit pending={pending} label="Log these images" pendingLabel="Logging…" cli="motionmind log" />
+      <Result state={state?.ok ? null : state} />
     </form>
   );
 }
@@ -336,11 +499,7 @@ export function InitForm(props: { brands: string[]; campaigns: string[]; brand: 
         </select>
       </label>
       <p className="muted small">A HyperFrames project (HTML + GSAP), visually editable in HyperFrames Studio. Brand logo &amp; fonts are copied to src/assets/brand/.</p>
-      <div>
-        <button className="btn primary" disabled={pending}>
-          {pending ? "Creating…" : "Create run (motionmind init)"}
-        </button>
-      </div>
+      <Submit pending={pending} label="Create version" pendingLabel="Creating…" cli="motionmind init" />
       <Result state={state} />
     </form>
   );

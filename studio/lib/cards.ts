@@ -30,12 +30,15 @@ export function toCard(run: Run): RunCard {
 
 const STAGE_ORDER = { production: 0, staging: 1, archived: 2 } as const;
 
-/** Runs with output ordered production → staging → unlogged → archived, newest first within each. */
+/**
+ * Ordered production → staging → unlogged → archived → no output yet, newest first within each. Versions without
+ * output are included so the "No output yet" filter can list them; the overview pages hide them until it is chosen.
+ */
 export const galleryCards = (runs: Run[]): RunCard[] =>
-  runs
-    .filter((r) => r.kind !== "empty")
+  [...runs]
     .sort(
       (a, b) =>
+        Number(a.kind === "empty") - Number(b.kind === "empty") ||
         (a.registry ? STAGE_ORDER[a.registry.stage] : 1.5) - (b.registry ? STAGE_ORDER[b.registry.stage] : 1.5) ||
         b.modified.localeCompare(a.modified),
     )

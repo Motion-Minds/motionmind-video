@@ -1,4 +1,5 @@
 import { RunsOverview } from "@/components/RunsOverview";
+import { Term } from "@/components/Term";
 import { listRuns } from "@/lib/hub";
 
 export const dynamic = "force-dynamic";
@@ -10,16 +11,15 @@ export default function ImagesPage() {
       title="Images"
       lead={
         <>
-          Static deliverables (carousels, covers, thumbnails): runs without an <code>.mp4</code> that contain <code>.png</code>/<code>.jpg</code>/
-          <code>.webp</code> files. Log them (<code>motionmind log &lt;folder&gt;</code> or the form on a run page) to give them a stage like a video;
+          Static deliverables: carousels, covers, thumbnails. <Term k="log">Log</Term> a set from its version page to give it a stage like a video;
           handoff notes live in <code>DELIVERY.md</code>.
         </>
       }
       kpis={[
-        { label: "Deliverables", value: runs.length },
-        { label: "Production", value: runs.filter((r) => r.registry?.stage === "production").length },
-        { label: "Not logged", value: runs.filter((r) => !r.registry).length },
-        { label: "Campaigns", value: new Set(runs.map((r) => `${r.brand}/${r.campaign}`)).size },
+        { label: "Deliverables", value: runs.length, all: true },
+        { label: "Production", value: runs.filter((r) => r.registry?.stage === "production").length, stage: "production" },
+        { label: "Not logged", value: runs.filter((r) => !r.registry).length, stage: "unlogged" },
+        { label: "Campaigns", value: new Set(runs.map((r) => `${r.brand}/${r.campaign}`)).size, href: "/campaigns?category=image" },
         { label: "Image files", value: runs.reduce((n, r) => n + r.images.length, 0) },
         { label: ".zip bundles", value: runs.reduce((n, r) => n + r.files.filter((f) => f.endsWith(".zip")).length, 0) },
       ]}

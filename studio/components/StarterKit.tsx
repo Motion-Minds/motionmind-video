@@ -1,6 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
+import { copyText } from "@/lib/clipboard";
 import type { StarterKit } from "@/lib/hub";
+import { fillTemplate, FORMAT_OPTIONS } from "@/lib/prompts";
 
 export interface StarterCampaign {
   brand: string;
@@ -15,7 +17,7 @@ const FIELDS: Record<string, FieldDef> = {
   goal: { label: "Goal / key message", kind: "area", placeholder: "Shop owners know stock is running low before it runs out" },
   audience: { label: "Audience", kind: "text", placeholder: "Owners of small shops & cafés" },
   cta: { label: "CTA", kind: "text", placeholder: "example.com" },
-  format: { label: "Format", kind: "select", options: ["9:16 (1080×1920, Reels/TikTok)", "16:9 (1920×1080)", "1:1 (1080×1080)", "4:5 (1080×1350, feed)"] },
+  format: { label: "Format", kind: "select", options: FORMAT_OPTIONS },
   duration: { label: "Duration (seconds)", kind: "number", initial: "30" },
   audio: { label: "Audio", kind: "select", options: ["music + SFX, no VO", "VO (MP3 to follow) + music + SFX", "temporary TTS guide VO + music + SFX", "no audio"] },
   content: { label: "Content / screens that must appear", kind: "area", placeholder: "Stock page, low-stock card, notification… (or: pick from captures)" },
@@ -27,26 +29,18 @@ const FIELDS: Record<string, FieldDef> = {
   extra: { label: "Extra instructions", kind: "area", placeholder: "Anything specific to this task" },
 };
 
-/** Replace {{field}}; drop a line whose placeholders all came out empty, so unused fields leave no stub. */
-function fill(template: string, values: Record<string, string>): string {
-  return template
-    .split("\n")
-    .filter((line) => {
-      const keys = [...line.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
-      return !keys.length || keys.some((k) => (values[k] ?? "").trim());
-    })
-    .map((line) => line.replace(/\{\{(\w+)\}\}/g, (_, k) => (values[k] ?? "").trim()))
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n");
-}
-
-export function StarterKitBuilder({ kits, brands, campaigns }: { kits: StarterKit[]; brands: string[]; campaigns: StarterCampaign[] }) {
-  const [kitId, setKitId] = useState(kits[0]?.id ?? "");
+/**
+ * `initial` comes from the URL (?kit=revision&brand=…&notes=…): the "Edit in Starter kit" links on a version or
+ * campaign page open the same prompt here, filled in, to adjust before copying.
+ */
+export function StarterKitBuilder({ kits, brands, campaigns, initial = {} }: { kits: StarterKit[]; brands: string[]; campaigns: StarterCampaign[]; initial?: Record<string, string> }) {
+  const [kitId, setKitId] = useState(kits.some((k) => k.id === initial.kit) ? initial.kit : (kits[0]?.id ?? ""));
   const kit = kits.find((k) => k.id === kitId) ?? kits[0];
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(FIELDS).map(([k, f]) => [k, f.initial ?? f.options?.[0] ?? ""])),
-  );
-  const [copied, setCopied] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>(() => ({
+    ...Object.fromEntries(Object.entries(FIELDS).map(([k, f]) => [k, f.initial ?? f.options?.[0] ?? ""])),
+    ...Object.fromEntries(Object.entries(initial).filter(([k]) => k !== "kit")),
+  }));
+  const [copied, setCopied] = useState<boolean | "failed">(false);
   const set = (k: string, v: string) => {
     setCopied(false);
     setValues((old) => ({ ...old, [k]: v }));
@@ -58,7 +52,7 @@ export function StarterKitBuilder({ kits, brands, campaigns }: { kits: StarterKi
   const existingOnly = kit?.fields.includes("run") || kit?.fields.includes("version");
   const version = values.version || (current ? `v${current.nextVersion}-` : "");
   const prompt = useMemo(
-    () => (kit ? fill(kit.template, { ...values, version, run: values.run || current?.runs[0] || "" }) : ""),
+    () => (kit ? fillTemplate(kit.template, { ...values, version, run: values.run || current?.runs[0] || "" }) : ""),
     [kit, values, version, current],
   );
 
@@ -152,12 +146,18 @@ export function StarterKitBuilder({ kits, brands, campaigns }: { kits: StarterKi
             type="button"
             className="btn primary"
             disabled={!brand || !values.campaign}
-            onClick={() => navigator.clipboard.writeText(prompt).then(() => setCopied(true))}
+            onClick={async () => setCopied((await copyText(prompt)) ? true : "failed")}
           >
-            {copied ? "Copied ✓" : "Copy prompt"}
+            {copied === true ? "Copied ✓" : "Copy prompt"}
           </button>
         </div>
-        <pre className="log" style={{ minHeight: 360 }}>{prompt}</pre>
+        {(!brand || !values.campaign) && <p className="field-hint" style={{ margin: "0 0 10px" }}>Choose a brand and a campaign first: the prompt needs them.</p>}
+        {copied === "failed" && (
+          <div className="result err" role="alert" style={{ marginBottom: 10 }}>
+            Couldn&rsquo;t copy automatically. Select the prompt below and press ⌘C (Ctrl+C).
+          </div>
+        )}
+        <pre className="log" style={{ minHeight: 360, userSelect: "text" }}>{prompt}</pre>
         <p className="muted small" style={{ marginTop: 10 }}>
           Paste into Claude Code / omp / Codex opened in the MotionMind folder. The template lives in <code>starter-kits/{kit.id}.md</code>; edit it or
           add .md files there for new kits.

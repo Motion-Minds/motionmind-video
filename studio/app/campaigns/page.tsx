@@ -16,8 +16,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         <div>
           <h1>Campaigns</h1>
           <p className="lead">
-            One campaign = one memory (<code>TASTE.md</code>, <code>PROGRESS.md</code>, <code>LOG.md</code>, <code>plan/</code>) with
-            many versions in <code>runs/</code>. Categories follow run output; campaigns without output only appear under &ldquo;All&rdquo;.
+            A campaign is one brief with its style memory (<code>TASTE.md</code>), progress notes and all its versions. Categories follow what the
+            versions contain; campaigns without output only appear under &ldquo;All&rdquo;.
           </p>
         </div>
       </div>
@@ -74,9 +74,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                     {categoryLabel(id)}
                   </span>
                 ))}
-                {!c.categories.length && <span className="pill stage-unlogged">no output yet</span>}
-                {!c.taste && <span className="pill stage-staging">no TASTE.md</span>}
-                {!c.progress && <span className="pill stage-staging">no PROGRESS.md</span>}
+                {!c.categories.length && <span className="pill pill-missing">no output yet</span>}
+                {!c.taste && <span className="pill pill-missing">no TASTE.md</span>}
+                {!c.progress && <span className="pill pill-missing">no PROGRESS.md</span>}
               </div>
             </Link>
           );

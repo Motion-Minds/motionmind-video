@@ -217,7 +217,63 @@ export function nextVersionNumber(store: Store, campaign: string): number {
   return Math.max(0, ...listDirs(path.join(store.campaignDir(campaign), "runs")).map(versionNumber)) + 1;
 }
 
-export const defaultRunId = (campaign: string, version: string) => `${campaign.replace("/", "-")}-${version.split("-")[0]}`;
+/**
+ * A version given without a name ("v1"): it keeps its number while no run of the campaign uses that number yet,
+ * otherwise it moves to the next free one (v1 taken by v1-first-cut → v2). A named version is returned unchanged.
+ */
+export function resolveUnnamedVersion(store: Store, campaign: string, version: string): { version: string; moved: boolean } {
+  const n = /^v(\d+)$/.exec(version)?.[1];
+  if (!n) return { version, moved: false };
+  const taken = listDirs(path.join(store.campaignDir(campaign), "runs")).some((d) => versionNumber(d) === Number(n));
+  return taken ? { version: `v${nextVersionNumber(store, campaign)}`, moved: true } : { version, moved: false };
+}
+
+/** Heartbeat of a running autolog loop (`motionmind ui` / `motionmind watch`), so the Studio can say whether renders get logged. */
+export const AUTOLOG_FILE = ".autolog.json";
+/** A beat older than this counts as stopped even if its PID is alive again (PID reuse after a crash). */
+const AUTOLOG_STALE_MS = 10 * 60_000;
+
+export interface AutologBeat {
+  pid: number;
+  started_at: string;
+  beat_at: string;
+  interval_s: number;
+}
+
+export type AutologStatus = { running: true; since: string; last_scan: string } | { running: false };
+
+/** Best effort: the heartbeat only feeds the Studio's status, so a store folder that is missing or read-only never stops the watcher. */
+export function beatAutolog(store: Store, startedAt: string, intervalS: number) {
+  const beat: AutologBeat = { pid: process.pid, started_at: startedAt, beat_at: new Date().toISOString(), interval_s: intervalS };
+  try {
+    fs.mkdirSync(store.root, { recursive: true });
+    writeAtomic(store.path(AUTOLOG_FILE), JSON.stringify(beat, null, 2) + "\n");
+  } catch {
+    /* the Studio then shows autolog as off, which is the safe reading */
+  }
+}
+
+/** Remove the heartbeat on exit, unless another loop has taken it over meanwhile. */
+export function clearAutolog(store: Store) {
+  const file = store.path(AUTOLOG_FILE);
+  try {
+    if ((JSON.parse(fs.readFileSync(file, "utf8")) as AutologBeat).pid === process.pid) fs.rmSync(file, { force: true });
+  } catch {
+    /* already gone or unreadable */
+  }
+}
+
+export function autologStatus(store: Store, now = Date.now()): AutologStatus {
+  try {
+    const beat = JSON.parse(fs.readFileSync(store.path(AUTOLOG_FILE), "utf8")) as AutologBeat;
+    const fresh = now - Date.parse(beat.beat_at) < AUTOLOG_STALE_MS;
+    return fresh && pidAlive(beat.pid) ? { running: true, since: beat.started_at, last_scan: beat.beat_at } : { running: false };
+  } catch {
+    return { running: false };
+  }
+}
+
+export const defaultRunId =(campaign: string, version: string) => `${campaign.replace("/", "-")}-${version.split("-")[0]}`;
 
 /** Write via a temp file and rename, so readers never see a half-written file. */
 export function writeAtomic(file: string, text: string) {

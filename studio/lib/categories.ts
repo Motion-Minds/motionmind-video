@@ -2,7 +2,7 @@
 export type Category = "video" | "image";
 
 export const CATEGORIES: { id: Category; label: string; href: string; hint: string }[] = [
-  { id: "video", label: "Video", href: "/video", hint: "Runs with an .mp4 file" },
+  { id: "video", label: "Video", href: "/video", hint: "Versions with an .mp4 file" },
   { id: "image", label: "Images", href: "/images", hint: "Carousels, covers, thumbnails (.png/.jpg/.webp)" },
 ];
 

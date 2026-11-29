@@ -4,10 +4,24 @@ import path from "node:path";
 import { revalidatePath } from "next/cache";
 import * as review from "@/core/review";
 import * as runs from "@/core/runs";
-import { SLUG, VERSION, UserError } from "@/core/store";
+import { resolveUnnamedVersion, SLUG, VERSION, UserError } from "@/core/store";
+import { finishRender, renderKey, startRender } from "@/lib/renders";
 import { STAGES, getRun, readRegistry, store, type Stage } from "@/lib/hub";
 
-export type ActionState = { ok: boolean; output: string; href?: string } | null;
+/**
+ * `output` is the CLI's own wording (kept as "Technical details"); `summary` and `notes` are what the Studio shows
+ * first: one plain sentence, plus the lines that need attention (QA, warnings, forced overwrites, renumbering).
+ */
+export type ActionState = { ok: boolean; output: string; href?: string; summary?: string; notes?: string[] } | null;
+
+/** CLI lines worth surfacing above the details: they change what the person should do next. */
+const IMPORTANT = /^(Warning|QA|Forced)\b/;
+
+function human(res: ActionState, summary: string, extraNotes: (string | null)[] = []): ActionState {
+  if (!res?.ok) return res;
+  const notes = [...extraNotes.filter((n): n is string => Boolean(n)), ...res.output.split("\n").map((l) => l.trim()).filter((l) => IMPORTANT.test(l))];
+  return { ...res, summary, notes };
+}
 
 const RESOLUTIONS = ["portrait", "landscape", "square"];
 
@@ -17,22 +31,34 @@ async function attempt(fn: () => Promise<runs.Result> | runs.Result, revalidate 
     if (revalidate) revalidatePath("/", "layout");
     return { ok: true, output: r.lines.join("\n"), href: r.href };
   } catch (err) {
-    return { ok: false, output: err instanceof UserError ? err.message : String((err as Error).stack ?? err) };
+    if (err instanceof UserError) return { ok: false, output: err.message };
+    // Unexpected failure: the stack goes to the terminal, the person gets one readable line and where to look.
+    console.error(err);
+    const reason = (err instanceof Error ? err.message : String(err)).split("\n")[0].trim() || "unknown error";
+    return { ok: false, output: `Something went wrong: ${reason}. Nothing else was changed; the full error is in the terminal running motionmind ui. Try again, or run the same step from the CLI to see more.` };
   }
 }
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
+const SLUG_HINT = "lowercase letters, digits and hyphens, e.g. demo or promo-15s";
+
 function campaignOf(form: FormData): string | UserError {
-  const [brand, campaign] = ["brand", "campaign"].map((k) => text(form, k));
-  return SLUG.test(brand) && SLUG.test(campaign) ? `${brand}/${campaign}` : new UserError("Brand and campaign: lowercase letters, digits, hyphens (e.g. demo, promo-15s).");
+  const [brand, campaign] = ["brand", "campaign"].map((k) => text(form, k).toLowerCase());
+  if (!SLUG.test(brand)) return new UserError(brand ? `Brand '${brand}' can only use ${SLUG_HINT}.` : "Enter a brand.");
+  if (!SLUG.test(campaign)) return new UserError(campaign ? `Campaign '${campaign}' can only use ${SLUG_HINT}.` : "Enter a campaign.");
+  return `${brand}/${campaign}`;
 }
 
 function target(form: FormData): { campaign: string; version: string } | UserError {
   const campaign = campaignOf(form);
   if (campaign instanceof UserError) return campaign;
-  const version = text(form, "version");
-  return VERSION.test(version) ? { campaign, version } : new UserError("Version must look like v<N>-<slug>, e.g. v1-first-cut.");
+  const raw = text(form, "version");
+  // The form pre-fills "v<N>-" so a name can be typed after it; left as is, it means version v<N> without a name.
+  const version = raw.toLowerCase().replace(/-+$/, "");
+  return VERSION.test(version)
+    ? { campaign, version }
+    : new UserError(`Version '${raw}' isn't valid. Use v + a number, optionally followed by a short name: v1 or v1-first-cut (${SLUG_HINT}).`);
 }
 
 const fail = (err: UserError): ActionState => ({ ok: false, output: err.message });
@@ -42,15 +68,25 @@ export async function initRun(_prev: ActionState, form: FormData): Promise<Actio
   if (t instanceof UserError) return fail(t);
   const resolution = text(form, "resolution");
   if (!RESOLUTIONS.includes(resolution)) return { ok: false, output: `Unknown resolution: ${resolution}` };
-  return attempt(() => runs.initRun(store, { ...t, resolution }));
+  const { version, note } = newVersion(t);
+  return human(await attempt(() => runs.initRun(store, { ...t, version, resolution })), `Created ${version} in ${t.campaign}. Its HyperFrames project is ready to edit.`, [note]);
 }
+
+/** A new run without a name takes vN if that number is still free, else the next free number; the person is told which. */
+function newVersion(t: { campaign: string; version: string }): { version: string; note: string | null } {
+  const r = resolveUnnamedVersion(store, t.campaign, t.version);
+  if (r.moved) return { version: r.version, note: `${t.version} already exists in ${t.campaign}, so this version was created as ${r.version}.` };
+  return { version: r.version, note: /^v\d+$/.test(r.version) ? `No name given: created as ${r.version}. A short name (e.g. ${r.version}-first-cut) makes versions easier to tell apart.` : null };
+}
+
 
 export async function importRun(_prev: ActionState, form: FormData): Promise<ActionState> {
   const t = target(form);
   if (t instanceof UserError) return fail(t);
   const source = text(form, "source");
   if (!path.isAbsolute(source) && !source.startsWith("~/")) return { ok: false, output: "Enter the HyperFrames project folder path (absolute or ~/…, e.g. ~/Movies/my-video)." };
-  return attempt(() => runs.importRun(store, { source, ...t }));
+  const { version, note } = newVersion(t);
+  return human(await attempt(() => runs.importRun(store, { source, ...t, version })), `Imported into ${t.campaign} as ${version}. The original folder was not changed.`, [note]);
 }
 
 export async function trackProject(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -58,13 +94,14 @@ export async function trackProject(_prev: ActionState, form: FormData): Promise<
   if (campaign instanceof UserError) return fail(campaign);
   const dir = text(form, "dir");
   if (!path.isAbsolute(dir) && !dir.startsWith("~/")) return { ok: false, output: "Enter the project folder path (absolute or ~/…)." };
-  return attempt(() => runs.track(store, { dir, campaign, backfill: form.get("backfill") === "on" }));
+  const backfill = form.get("backfill") === "on";
+  return human(await attempt(() => runs.track(store, { dir, campaign, backfill })), `Tracking started. New renders in this folder${backfill ? " (and earlier ones)" : ""} become versions of ${campaign}.`);
 }
 
 export async function untrackProject(_prev: ActionState, form: FormData): Promise<ActionState> {
   const campaign = campaignOf(form);
   if (campaign instanceof UserError) return fail(campaign);
-  return attempt(() => runs.untrack(store, campaign));
+  return human(await attempt(() => runs.untrack(store, campaign)), "Stopped tracking. Versions already logged are kept.");
 }
 
 /** Edit / render target: a HyperFrames run (version given) or the campaign's tracked project (no version). */
@@ -73,7 +110,7 @@ function editTarget(form: FormData): { campaign: string; version?: string } | Us
   const t = target(form);
   if (t instanceof UserError) return t;
   const [brand, name] = t.campaign.split("/");
-  return getRun(brand, name, t.version)?.hyperframes ? t : new UserError("This run is not a HyperFrames project.");
+  return getRun(brand, name, t.version)?.hyperframes ? t : new UserError("This version is not a HyperFrames project.");
 }
 
 export async function editRun(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -81,29 +118,41 @@ export async function editRun(_prev: ActionState, form: FormData): Promise<Actio
   if (t instanceof UserError) return fail(t);
   const stop = text(form, "op") === "stop";
   const res = await attempt(() => runs.editRun(store, { ...t, stop }));
-  return res && { ...res, href: stop ? undefined : res.href };
+  const already = res?.output.startsWith("Already open");
+  return human(
+    res && { ...res, href: stop ? undefined : res.href },
+    stop ? "Editing finished. Agents can change this version again." : already ? "HyperFrames Studio was already open; it opens in a new tab." : "HyperFrames Studio opens in a new tab. Agents leave this version alone until you click “Done editing”.",
+  );
 }
 
 export async function renderRun(_prev: ActionState, form: FormData): Promise<ActionState> {
   const t = editTarget(form);
   if (t instanceof UserError) return fail(t);
-  return attempt(() => runs.renderRun(store, t));
+  const [brand, name] = t.campaign.split("/");
+  const key = renderKey(brand, name, t.version ?? "");
+  const job = key ? startRender(key) : null;
+  if (!key || !job) return { ok: false, output: "This version is already rendering. Wait for it to finish, or cancel it first." };
+  try {
+    return human(await attempt(() => runs.renderRun(store, { ...t, signal: job.controller.signal })), t.version ? "Rendered. video.mp4 and the contact sheet are updated." : "Rendered and logged as a new version.");
+  } finally {
+    finishRender(key, job);
+  }
 }
 
 export async function promoteRun(_prev: ActionState, form: FormData): Promise<ActionState> {
   const runId = text(form, "run_id");
   const stage = text(form, "stage") as Stage;
   if (!STAGES.includes(stage)) return { ok: false, output: `Unknown stage: ${stage}` };
-  if (!readRegistry().some((r) => r.run_id === runId)) return { ok: false, output: `Run '${runId}' is not in the registry.` };
-  return attempt(() => runs.promote(store, runId, stage, form.get("force") === "on"));
+  if (!readRegistry().some((r) => r.run_id === runId)) return { ok: false, output: `Version '${runId}' is not logged yet.` };
+  return human(await attempt(() => runs.promote(store, runId, stage, form.get("force") === "on")), `Stage changed to ${stage}.`);
 }
 
 export async function logRun(_prev: ActionState, form: FormData): Promise<ActionState> {
   const t = target(form);
-  if (t instanceof UserError) return { ok: false, output: "Invalid run." };
+  if (t instanceof UserError) return fail(t);
   const [brand, name] = t.campaign.split("/");
   const run = getRun(brand, name, t.version);
-  if (!run?.mp4) return { ok: false, output: "This run has no .mp4 file to log yet." };
+  if (!run?.mp4) return { ok: false, output: "This version has no .mp4 file to log yet." };
   const title = text(form, "title");
   const stage = text(form, "stage") as Stage;
   if (!title) return { ok: false, output: "Title is required." };
@@ -112,7 +161,7 @@ export async function logRun(_prev: ActionState, form: FormData): Promise<Action
   for (const [key, field] of [["skill_engine", "skill"], ["concept_name", "concept"], ["hook_copy", "hook"], ["cta_copy", "cta"]] as const) {
     if (text(form, field)) params[key] = text(form, field);
   }
-  return attempt(() => runs.logVideo(store, {
+  return human(await attempt(() => runs.logVideo(store, {
     campaign: t.campaign,
     version: t.version,
     video: run.mp4!,
@@ -125,15 +174,15 @@ export async function logRun(_prev: ActionState, form: FormData): Promise<Action
     breakdown: run.breakdown ?? undefined,
     design: run.design ?? undefined,
     force: form.get("force") === "on",
-  }));
+  })), `Logged as ${stage}. It now shows up in the filters and in Compare.`);
 }
 
 export async function logImageRun(_prev: ActionState, form: FormData): Promise<ActionState> {
   const t = target(form);
-  if (t instanceof UserError) return { ok: false, output: "Invalid run." };
+  if (t instanceof UserError) return fail(t);
   const [brand, name] = t.campaign.split("/");
   const run = getRun(brand, name, t.version);
-  if (run?.kind !== "image") return { ok: false, output: "This run has no image deliverable to log." };
+  if (run?.kind !== "image") return { ok: false, output: "This version has no images to log." };
   const title = text(form, "title");
   const stage = text(form, "stage") as Stage;
   if (!title) return { ok: false, output: "Title is required." };
@@ -142,7 +191,10 @@ export async function logImageRun(_prev: ActionState, form: FormData): Promise<A
   for (const [key, field] of [["concept_name", "concept"], ["hook_copy", "hook"], ["cta_copy", "cta"]] as const) {
     if (text(form, field)) params[key] = text(form, field);
   }
-  return attempt(() => runs.logImages(store, { campaign: t.campaign, version: t.version, source: run.dir, title, stage, params, notes: text(form, "notes") || undefined }));
+  return human(
+    await attempt(() => runs.logImages(store, { campaign: t.campaign, version: t.version, source: run.dir, title, stage, params, notes: text(form, "notes") || undefined })),
+    `Logged ${run.images.length} image${run.images.length === 1 ? "" : "s"} as ${stage}.`,
+  );
 }
 
 // Review: the run page's comment list and verdict. Results are plain text; the page re-renders from review.json.
@@ -150,7 +202,7 @@ function reviewTarget(form: FormData): { campaign: string; version: string } | U
   const t = target(form);
   if (t instanceof UserError) return t;
   const [brand, name] = t.campaign.split("/");
-  return getRun(brand, name, t.version) ? t : new UserError("Run not found.");
+  return getRun(brand, name, t.version) ? t : new UserError("Version not found.");
 }
 
 const reviewer = (form: FormData) => text(form, "by") || undefined;
@@ -182,6 +234,8 @@ export async function setReviewVerdict(_prev: ActionState, form: FormData): Prom
   if (t instanceof UserError) return fail(t);
   const status = text(form, "status") as review.Verdict;
   if (!review.VERDICTS.includes(status)) return { ok: false, output: `Unknown verdict: ${status}` };
+  // A verdict is a decision someone owns: unlike a comment it is never saved as the anonymous "reviewer".
+  if (!reviewer(form)) return { ok: false, output: "Enter your name under “Reviewing as” before approving or requesting changes." };
   return attempt(() => {
     review.setVerdict(store, { ...t, status, note: text(form, "note"), by: reviewer(form) });
     return { lines: [status === "approved" ? "Approved. Promote it to production in the Stage panel when it should go live." : "Changes requested. The agent reads them with `motionmind review`."] };

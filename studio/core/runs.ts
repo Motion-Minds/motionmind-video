@@ -177,7 +177,7 @@ export async function editRun(store: Store, opts: { campaign: string; version?: 
 }
 
 /** With a version, a production or archived run is frozen: its video.mp4 is only replaced with `force` (logged). */
-export async function renderRun(store: Store, opts: { campaign: string; version?: string; crf?: number; force?: boolean }): Promise<Result> {
+export async function renderRun(store: Store, opts: { campaign: string; version?: string; crf?: number; force?: boolean; signal?: AbortSignal }): Promise<Result> {
   const { campaign } = parseCampaign(opts.campaign);
   const t = editTarget(store, campaign, opts.version);
   const warn = hf.readLock(t.lock) ? ["Warning: the project is open in HyperFrames Studio; the render uses the files saved so far."] : [];
@@ -186,7 +186,12 @@ export async function renderRun(store: Store, opts: { campaign: string; version?
     // Tracked project: render into its own renders/ folder (as HyperFrames does), then log the file as a new run.
     const stampName = new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
     const out = path.join(t.dir, "renders", `${path.basename(t.dir)}_${stampName}.mp4`);
-    await hf.render(t.dir, out, opts.crf);
+    try {
+      await hf.render(t.dir, out, opts.crf, opts.signal);
+    } catch (err) {
+      if (err instanceof hf.RenderCancelled) throw new hf.RenderCancelled("Render cancelled. The partial file was removed and nothing was logged.");
+      throw err;
+    }
     const logged = await logVideo(store, { campaign, video: out, src: t.dir, slug: "render", source: { kind: "tracked", dir: t.dir, file: out, file_mtime: fs.statSync(out).mtime.toISOString() } });
     return { ...logged, lines: [...warn, ...logged.lines] };
   }
@@ -201,7 +206,12 @@ export async function renderRun(store: Store, opts: { campaign: string; version?
     throw new UserError(`'${frozen.run_id}' (${opts.version}) is ${frozen.stage}: its video is frozen. Create v<N+1> (motionmind init), or re-render in place with: motionmind render ${campaign} ${opts.version} --force`);
   }
   const replaced = frozen ? (await sha256(video))?.slice(0, 12) ?? "none" : "";
-  await hf.render(t.dir, tmp, opts.crf);
+  try {
+    await hf.render(t.dir, tmp, opts.crf, opts.signal);
+  } catch (err) {
+    if (err instanceof hf.RenderCancelled) throw new hf.RenderCancelled(`Render cancelled. ${fs.existsSync(video) ? "video.mp4 is unchanged" : "No video.mp4 was written"} and nothing was logged.`);
+    throw err;
+  }
   fs.renameSync(tmp, video);
   const m = await probe(video);
   await contactSheet(video, path.join(runDir, "contact-sheet.png"), m.duration_s);
