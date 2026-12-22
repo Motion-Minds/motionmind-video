@@ -16,7 +16,7 @@ studio to chat with it, review what it made and keep the version you like. Like 
 
 <img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/walkthrough.gif" alt="30-second walkthrough: install and setup, brief the agent and pick a concept, approve the storyboard, the agent builds, checks and renders, then review, hand the next step back to the agent, compare and promote in MotionMind Studio" width="100%">
 
-<sub>30-second walkthrough · <a href="https://github.com/Motion-Minds/motionmind-video/blob/main/docs/gallery/walkthrough.mp4">MP4 with sound (0.9 MB)</a> · made with MotionMind itself</sub>
+<sub>30-second walkthrough · <a href="https://github.com/Motion-Minds/motionmind-video/blob/main/docs/gallery/walkthrough.mp4">MP4 with sound (1.4 MB)</a> · made with MotionMind itself</sub>
 
 [Chat](#chat-with-your-agent-right-in-the-studio) · [What you get](#what-you-get) · [Quick start](#quick-start) · [Step by step](#step-by-step) · [Workflow](#workflow) · [Example prompts](#example-prompts) · [Studio](#the-studio) · [Install](#install) · [FAQ](#faq)
 
