@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isAllowedHost, rejectReason, type GuardRequest } from "../core/host.ts";
-import { isSafeUrl, renderMarkdown } from "../lib/markdown.ts";
+import { isSafeUrl, renderChat, renderMarkdown } from "../lib/markdown.ts";
 
 test("loopback hosts are allowed with or without a port; look-alikes are not", () => {
   for (const host of ["127.0.0.1:4310", "localhost:4310", "LOCALHOST", "[::1]:4310", "127.0.0.1"]) assert.ok(isAllowedHost(host), host);
@@ -51,4 +51,10 @@ test("ordinary markdown is unchanged: tables, code, emphasis", () => {
   assert.match(html, /<table>/);
   assert.match(html, /<strong>2<\/strong>/);
   assert.match(html, /<code>&lt;tag&gt;<\/code>/);
+});
+
+test("chat messages load no images and run no HTML or script URLs", () => {
+  const html = renderChat('![a "b"](https://evil.test/?q=secret) <img src=x onerror=alert(1)> [x](javascript:alert(1)) ![y](javascript:alert(1))');
+  assert.ok(!/<img|<script|javascript:/i.test(html), html);
+  assert.match(html, /<a href="https:\/\/evil\.test\/\?q=secret">a &quot;b&quot;<\/a>/);
 });

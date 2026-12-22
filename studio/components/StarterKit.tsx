@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { copyText } from "@/lib/clipboard";
+import { openAgent } from "./AgentPanel";
 import type { StarterKit } from "@/lib/hub";
 import { fillTemplate, FORMAT_OPTIONS } from "@/lib/prompts";
 
@@ -59,7 +60,7 @@ export function StarterKitBuilder({ kits, brands, campaigns, initial = {} }: { k
   if (!kit) return <div className="empty">No starter kits in starter-kits/ yet.</div>;
 
   return (
-    <div className="grid two">
+    <div className="grid two" data-tour="starter">
       <section className="panel form">
         <div className="chips">
           {kits.map((k) => (
@@ -142,14 +143,19 @@ export function StarterKitBuilder({ kits, brands, campaigns, initial = {} }: { k
       <section className="panel">
         <div className="page-head" style={{ marginBottom: 12 }}>
           <h2 style={{ margin: 0 }}>Prompt</h2>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!brand || !values.campaign}
-            onClick={async () => setCopied((await copyText(prompt)) ? true : "failed")}
-          >
-            {copied === true ? "Copied ✓" : "Copy prompt"}
-          </button>
+          <div className="inline-form">
+            <button type="button" className="btn" disabled={!brand || !values.campaign} onClick={() => openAgent(prompt)}>
+              Use in chat
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={!brand || !values.campaign}
+              onClick={async () => setCopied((await copyText(prompt)) ? true : "failed")}
+            >
+              {copied === true ? "Copied ✓" : "Copy prompt"}
+            </button>
+          </div>
         </div>
         {(!brand || !values.campaign) && <p className="field-hint" style={{ margin: "0 0 10px" }}>Choose a brand and a campaign first: the prompt needs them.</p>}
         {copied === "failed" && (
@@ -159,7 +165,7 @@ export function StarterKitBuilder({ kits, brands, campaigns, initial = {} }: { k
         )}
         <pre className="log" style={{ minHeight: 360, userSelect: "text" }}>{prompt}</pre>
         <p className="muted small" style={{ marginTop: 10 }}>
-          Paste into Claude Code / omp / Codex opened in the MotionMind folder. The template lives in <code>starter-kits/{kit.id}.md</code>; edit it or
+          Use it in the chat here, or paste it into Claude Code / omp / Codex opened in the MotionMind folder. The template lives in <code>starter-kits/{kit.id}.md</code>; edit it or
           add .md files there for new kits.
         </p>
       </section>

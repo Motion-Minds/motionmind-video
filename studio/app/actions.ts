@@ -2,6 +2,7 @@
 // Mutations call the same core functions as the `motionmind` CLI, so both always behave the same.
 import path from "node:path";
 import { revalidatePath } from "next/cache";
+import { generationParams } from "@/core/generation";
 import * as review from "@/core/review";
 import * as runs from "@/core/runs";
 import { resolveUnnamedVersion, SLUG, VERSION, UserError } from "@/core/store";
@@ -147,6 +148,10 @@ export async function promoteRun(_prev: ActionState, form: FormData): Promise<Ac
   return human(await attempt(() => runs.promote(store, runId, stage, form.get("force") === "on")), `Stage changed to ${stage}.`);
 }
 
+/** "AI generation" fields of the log forms. Call inside attempt(): a bad seed or cost throws a UserError. */
+const generationOf = (form: FormData) =>
+  generationParams({ model: text(form, "model"), prompt: text(form, "prompt"), seed: text(form, "seed"), cost_usd: text(form, "cost") });
+
 export async function logRun(_prev: ActionState, form: FormData): Promise<ActionState> {
   const t = target(form);
   if (t instanceof UserError) return fail(t);
@@ -168,7 +173,7 @@ export async function logRun(_prev: ActionState, form: FormData): Promise<Action
     runId: run.registry?.run_id,
     title,
     stage,
-    params,
+    params: { ...params, ...generationOf(form) },
     notes: text(form, "notes") || undefined,
     sheet: run.sheet ?? undefined,
     breakdown: run.breakdown ?? undefined,
@@ -192,7 +197,7 @@ export async function logImageRun(_prev: ActionState, form: FormData): Promise<A
     if (text(form, field)) params[key] = text(form, field);
   }
   return human(
-    await attempt(() => runs.logImages(store, { campaign: t.campaign, version: t.version, source: run.dir, title, stage, params, notes: text(form, "notes") || undefined })),
+    await attempt(() => runs.logImages(store, { campaign: t.campaign, version: t.version, source: run.dir, title, stage, params: { ...params, ...generationOf(form) }, notes: text(form, "notes") || undefined })),
     `Logged ${run.images.length} image${run.images.length === 1 ? "" : "s"} as ${stage}.`,
   );
 }

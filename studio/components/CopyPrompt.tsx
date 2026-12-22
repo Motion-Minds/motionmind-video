@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AgentPrompt } from "@/lib/agent-prompts";
 import { copyText } from "@/lib/clipboard";
+import { openAgent } from "./AgentPanel";
 
 /** "Copied ✓" for a moment; on failure the preview opens with the text selected, so ⌘C / Ctrl+C still works. */
 function useCopy(text: string) {
@@ -40,6 +41,9 @@ export function CopyPrompt({ prompt, primary = false }: { prompt: AgentPrompt; p
       <div className="inline-form">
         <button type="button" className={`btn ${primary ? "primary" : ""}`} onClick={copy}>
           {status === "copied" ? "Copied ✓" : prompt.label}
+        </button>
+        <button type="button" className="btn" onClick={() => openAgent(prompt.text)}>
+          Use in chat
         </button>
         <button type="button" className="chip" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           {open ? "Hide prompt" : "Preview"}

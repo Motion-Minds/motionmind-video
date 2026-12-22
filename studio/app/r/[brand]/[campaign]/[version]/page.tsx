@@ -34,6 +34,10 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
         ["Resolution", m?.width ? (isImages ? `${m.images} image${m.images === 1 ? "" : "s"} · ${m.width}×${m.height} (${reg.params.aspect}${reg.params.mixed_sizes ? ", mixed sizes" : ""})` : `${m.width}×${m.height} (${aspect}) · ${m.fps} fps · ${m.duration_s} s`) : "—"],
         ["Size", m?.size_mb != null ? `${m.size_mb} MB` : "—"],
         [<Term key="l" k="lufs">Loudness</Term>, isImages ? null : m?.has_audio ? `${m.integrated_lufs} LUFS · TP ${m.true_peak_dbfs} dBFS` : "no audio"],
+        ["Model", reg.params.model],
+        ["Prompt", reg.params.prompt ? <span style={{ whiteSpace: "pre-wrap" }}>{reg.params.prompt}</span> : null],
+        ["Seed", reg.params.seed != null ? <span className="mono">{reg.params.seed}</span> : null],
+        ["Cost", reg.params.cost_usd != null ? `$${reg.params.cost_usd}` : null],
         ["Concept", reg.params.concept_name],
         ["Hook", reg.params.hook_copy],
         ["CTA", reg.params.cta_copy],
@@ -125,11 +129,11 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
             </section>
           )}
           {prompts.length > 0 && (
-            <section className="panel">
+            <section className="panel" data-tour="next-step">
               <h2>Next step with your agent</h2>
               <p className="muted small" style={{ marginBottom: 14 }}>
-                Copy a prompt and paste it into Claude Code, Codex, … opened in this workspace. It follows the starter kits, so the workflow rules are
-                already in it.
+                Use a prompt in the chat here, or copy it into Claude Code, Codex, … opened in this workspace. It follows the starter kits, so the
+                workflow rules are already in it.
               </p>
               <div className="prompt-list">
                 {prompts.map((p, i) => (
@@ -167,7 +171,7 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
             </section>
           ) : null}
           {reg ? (
-            <section className="panel">
+            <section className="panel" data-tour="stage">
               <h2>Stage</h2>
               {run.mp4 && (
                 <p className="small" style={{ marginBottom: 12 }}>

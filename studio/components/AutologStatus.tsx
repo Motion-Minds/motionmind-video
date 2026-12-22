@@ -33,7 +33,7 @@ export function AutologBadge({ initial }: { initial: Payload }) {
   const s = useAutolog(initial);
   if (!s.tracked) return null;
   return (
-    <div className={`autolog ${s.running ? "on" : "off"}`} title={s.running ? `Running since ${new Date(s.since).toLocaleString()}` : START_HINT}>
+    <div data-tour="autolog" className={`autolog ${s.running ? "on" : "off"}`} title={s.running ? `Running since ${new Date(s.since).toLocaleString()}` : START_HINT}>
       <span className="autolog-dot" aria-hidden />
       <span>
         <b>{s.running ? "Autolog on" : "Autolog off"}</b>

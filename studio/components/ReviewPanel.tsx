@@ -105,7 +105,7 @@ export function ReviewPanel(props: { brand: string; campaign: string; version: s
   const v = review.verdict;
 
   return (
-    <section className="panel review">
+    <section className="panel review" data-tour="review">
       <div className="review-head">
         <h2>Review</h2>
         {v ? (

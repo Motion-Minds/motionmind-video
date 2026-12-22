@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { readSidecar } from "./generation.ts";
 import * as hf from "./hyperframes.ts";
 import { aspectOf, contactSheet, probe, probeImage, sha256 } from "./media.ts";
 import { qaIssues } from "./qa.ts";
@@ -353,6 +354,7 @@ async function recordVideo(store: Store, opts: LogOptions, claim: { dir: string 
   }
   const srcDir = path.join(runDir, "src");
   const engineParams = hf.isProject(srcDir) ? hf.params(srcDir) : { engine: "mp4" };
+  const generation = readSidecar(videoIn);
   const aspect = aspectOf(metrics);
   const runRel = store.rel(runDir);
   const hash = await sha256(video);
@@ -369,6 +371,7 @@ async function recordVideo(store: Store, opts: LogOptions, claim: { dir: string 
       aspect,
       ...(aspect === "9:16" ? { safe_area: "4:5 (1080×1350, y 285–1635)" } : {}),
       ...engineParams,
+      ...generation.params,
       ...opts.params,
     },
     artifacts: {
@@ -401,6 +404,7 @@ async function recordVideo(store: Store, opts: LogOptions, claim: { dir: string 
     lines: [
       `Run '${runId}' (${stage}) · ${runRel} · ${metrics.width}x${metrics.height} · ${metrics.duration_s} s · ${metrics.integrated_lufs ?? "—"} LUFS · TP ${metrics.true_peak_dbfs ?? "—"}`,
       ...(overridden ? [`QA overridden: ${issues.join(" · ")}`] : qaWarning(issues)),
+      ...generation.warnings,
     ],
     href: `/r/${campaign}/${version}`,
     runId,
@@ -494,6 +498,8 @@ async function recordImages(store: Store, opts: LogImagesOptions, claim: { dir: 
   const mixed = aspects.some((a) => a !== aspect);
   const runRel = store.rel(runDir);
   const perFile = await Promise.all(files.map(sha256));
+  // One image can carry a <file>.gen.json like a video; a set has no single prompt, so a folder takes flags only.
+  const generation = isFile(src) ? readSidecar(src) : { params: {}, warnings: [] };
   const entry: Omit<RegistryRun, "run_id"> = {
     project: campaign,
     version,
@@ -501,7 +507,7 @@ async function recordImages(store: Store, opts: LogImagesOptions, claim: { dir: 
     stage,
     created_at: stamp(),
     title: opts.title || `${campaign} — ${version}`,
-    params: { skill_engine: "image", engine: "image", aspect, ...(mixed ? { mixed_sizes: true } : {}), ...opts.params },
+    params: { skill_engine: "image", engine: "image", aspect, ...(mixed ? { mixed_sizes: true } : {}), ...generation.params, ...opts.params },
     artifacts: {
       images: files.map((f) => store.rel(f)),
       breakdown: toRel(store, path.join(runDir, "breakdown.md")),
@@ -530,7 +536,7 @@ async function recordImages(store: Store, opts: LogImagesOptions, claim: { dir: 
   claim.dir = null;
   const spec = `${files.length} image${files.length === 1 ? "" : "s"} · ${first.width}x${first.height} (${aspect}${mixed ? ", mixed sizes" : ""})`;
   store.appendLog(campaign, `log ${version} · ${runId} (${stage}) · ${spec}`);
-  return { lines: [`Run '${runId}' (${stage}) · ${runRel} · ${spec}`], href: `/r/${campaign}/${version}`, runId };
+  return { lines: [`Run '${runId}' (${stage}) · ${runRel} · ${spec}`, ...generation.warnings], href: `/r/${campaign}/${version}`, runId };
 }
 
 const kindOf = (r: RegistryRun) => (r.params.engine === "image" ? "image" : "video");

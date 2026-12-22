@@ -46,6 +46,8 @@ measured version in a file-based store. There is no database or background servi
 - `core/runs.ts` owns the run lifecycle: init, import, edit, render, log (video and images), promote, track, autolog.
 - `core/hyperframes.ts` is the only place that drives the HyperFrames CLI, through `npx hyperframes@<version>`. New
   projects use `HF_VERSION`; existing ones use the version pinned in their own `package.json`.
+- `core/generation.ts` validates how an AI-generated clip was made (model, prompt, seed, cost). The values live in the
+  run's `params`, from `log` flags, the Studio form or a `<file>.gen.json` sidecar; a bad sidecar warns, never fails.
 - `lib/hub.ts` is the Studio's read layer. It combines the `projects/` tree with the registry on every request, so runs
   that exist on disk but were never logged also show up (`registry: null`).
 - Autolog is a loop in the CLI process (`motionmind ui` / `watch`) that polls tracked projects with `scanTracked`. It
@@ -74,10 +76,18 @@ The user-facing word for a run is **version**; `run` remains in code, paths and 
 
 - `proxy.ts` guards every request using `core/host.ts` (loopback hosts, same-origin writes). `/media` serves only
   `projects/` and `shared/`, sandboxed by CSP, because workspace files are untrusted. Keep both in place for new routes.
+- The agent chat (`core/agent.ts`, `lib/agent-chat.ts`, `app/api/agent`) lets a web page start a coding agent, so its limits
+  are fixed per agent: `claudeArgs` (no prompts, a short command list, no MCP servers) and `codexArgs` (its sandbox, no
+  user config). Do not widen them from the client, and keep the chat off when `MOTIONMIND_ALLOWED_HOSTS` is set. Chat
+  messages render through `renderChat`, which never loads images. Saved chats (`core/chats.ts`) are files an agent can write,
+  so check what is read back: the session id becomes a command-line argument. Attachments
+  (`core/uploads.ts`) arrive in parts below 10 MB, because `proxy.ts` makes Next buffer a body and silently cut off the rest.
 - Cancelling a render is a route handler because Next runs server actions one at a time. Active renders live on
   `globalThis` (`lib/renders.ts`) because actions and routes can load separate copies of a module.
 - Next.js 16 differs from older versions; `studio/AGENTS.md` says to read `node_modules/next/dist/docs/` before writing
   Next code. `next dev` regenerates that block.
+- The guided tour (`lib/tour.ts` for steps and placement, `components/Tour.tsx`) finds elements by `data-tour="…"`. Keep
+  those attributes when changing a panel; a missing one shows the step without a highlight.
 
 ### Import rules
 
@@ -86,7 +96,7 @@ The user-facing word for a run is **version**; `run` remains in code, paths and 
 - Tests run without a bundler, so a `lib/` module can be tested only if its runtime imports avoid `@/`
   (see `lib/prompts.ts`).
 - Client components may import runtime values only from `core/` modules without Node imports (`qa.ts`, `timecode.ts`,
-  `host.ts`); from the others, import types only.
+  `host.ts`, `attachments.ts`); from the others, import types only.
 
 ### Tests
 

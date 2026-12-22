@@ -80,7 +80,7 @@ export function CompareView({ runs, a, b }: { runs: CompareRun[]; a: string | nu
   const keys = [...new Set([...Object.keys(left?.fields ?? {}), ...Object.keys(right?.fields ?? {})])];
   return (
     <>
-      <div className="compare-grid">
+      <div className="compare-grid" data-tour="compare">
         {(["a", "b"] as const).map((side, i) => {
           const run = side === "a" ? left : right;
           return (

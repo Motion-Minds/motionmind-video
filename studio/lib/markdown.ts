@@ -18,4 +18,18 @@ const md = new Marked({
   },
 });
 
+/** For chat messages: an image becomes a link, because loading one would tell its server what the address says. */
+const chat = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    html: ({ text }) => text.replace(/[&<>"']/g, (c) => ESC[c]),
+    image: ({ href, text }) => `<a href="${href.replace(/[&<>"']/g, (c) => ESC[c])}">${(text || href).replace(/[&<>"']/g, (c) => ESC[c])}</a>`,
+  },
+  walkTokens(token) {
+    if ((token.type === "link" || token.type === "image") && !isSafeUrl(token.href)) token.href = "#";
+  },
+});
+
+export const renderChat = (source: string) => chat.parse(source, { async: false }) as string;
 export const renderMarkdown = (source: string) => md.parse(source, { async: false }) as string;
