@@ -271,8 +271,8 @@ details.how[open] > summary { margin-bottom: 8px; }
 /* Term with a definition on hover / focus */
 .term { position: relative; display: inline-flex; align-items: baseline; gap: 3px; cursor: help; border-bottom: 1px dotted var(--muted); outline: none; }
 .term-mark { font-size: 10px; line-height: 1; color: var(--muted); }
-.term-tip { position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: max-content; max-width: 300px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--elev); color: var(--text-sec); font: 500 12.5px/1.45 "Satoshi", system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); visibility: hidden; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
-.term:hover .term-tip, .term:focus-visible .term-tip { visibility: visible; opacity: 1; }
+.term-tip { position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: max-content; max-width: 300px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--elev); color: var(--text-sec); font: 500 12.5px/1.45 "Satoshi", system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); display: none; pointer-events: none; } /* display, not visibility: a hidden tip must not widen the page on narrow windows */
+.term:hover .term-tip, .term:focus-visible .term-tip { display: block; }
 .term:focus-visible { border-bottom-color: var(--accent); }
 
 /* Two-step confirm for actions that are hard to undo */
@@ -323,3 +323,98 @@ kbd { font-family: "GeistMono", monospace; font-size: 11px; padding: 2px 6px; bo
 .prompt-list { display: grid; gap: 16px; }
 .prompt-row { display: grid; gap: 6px; }
 .prompt-preview { max-height: 320px; overflow: auto; font-size: 12px; user-select: text; }
+
+/* Chat with the agent: beside the page on wide screens, over it on narrow ones. */
+.agent { position: fixed; right: 0; top: 0; bottom: 0; z-index: 48; display: flex; flex-direction: column; width: min(420px, 100vw); background: var(--elev); border-left: 1px solid var(--border); box-shadow: 0 0 40px rgb(0 0 0 / 0.4); transform: translateX(100%); visibility: hidden; }
+.agent.open { transform: none; visibility: visible; }
+.agent-head { display: flex; align-items: center; gap: 8px; padding: 16px 18px; border-bottom: 1px solid var(--border-soft); }
+.agent-head > div { flex: 1; }
+.agent-head h2 { margin: 0; }
+.agent-log { flex: 1; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow-wrap: anywhere; }
+.agent-log:focus-visible { outline: 2px solid rgb(var(--accent-rgb) / 0.5); outline-offset: -2px; }
+.agent-hello { display: grid; justify-items: start; gap: 8px; margin-top: auto; color: var(--text-sec); }
+.agent-hello .chip { text-align: left; }
+.agent-off { display: grid; justify-items: center; gap: 12px; }
+.agent-recent { justify-self: stretch; margin-top: 8px; }
+.agent-recent:empty { display: none; }
+.chat-list { display: grid; gap: 8px; list-style: none; }
+.chat-list li { display: flex; align-items: center; gap: 8px; }
+.chat-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.chat-open > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-open:hover { border-color: rgb(var(--accent-rgb) / 0.5); background: var(--card-hover); }
+.chat-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chip.danger { border-color: var(--red); color: var(--red); }
+.chat-user { align-self: flex-end; max-width: 88%; padding: 9px 13px; border-radius: 14px 14px 4px 14px; background: rgb(var(--accent-rgb) / 0.12); white-space: pre-wrap; }
+.chat-agent a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.chat-agent pre, .chat-agent table { display: block; max-width: 100%; overflow-x: auto; }
+.chat-agent > :first-child { margin-top: 0; }
+.chat-agent > :last-child { margin-bottom: 0; }
+.chat-tool { display: flex; align-items: baseline; gap: 9px; color: var(--muted); font-size: 13px; }
+.chat-tool + .chat-tool { margin-top: -6px; }
+.chat-dot { flex: none; width: 7px; height: 7px; border-radius: 99px; background: var(--muted); }
+.chat-tool.running .chat-dot { background: var(--accent); }
+.chat-tool.failed .chat-dot, .chat-tool.refused .chat-dot { background: var(--amber); }
+.chat-tool-note { flex: none; margin-left: auto; color: var(--amber); }
+.chat-working { display: flex; align-items: center; gap: 8px; }
+.agent-form { display: grid; gap: 10px; padding: 14px 18px 16px; border-top: 1px solid var(--border-soft); }
+.agent-form textarea { width: 100%; resize: none; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+.agent-form textarea:focus-visible { outline: 2px solid rgb(var(--accent-rgb) / 0.6); outline-offset: 0; }
+.agent-actions { display: flex; gap: 10px; }
+.agent-actions select { flex: 1; min-width: 0; }
+.agent.dropping::after { content: "Drop to attach"; position: absolute; inset: 10px; z-index: 1; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 14px; background: rgb(0 0 0 / 0.65); color: var(--text); font-weight: 600; pointer-events: none; }
+.chat-files { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.agent-log > .chat-files { align-self: flex-end; justify-content: flex-end; max-width: 88%; }
+.chat-file { position: relative; display: flex; height: 76px; max-width: 170px; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text-sec); font-size: 13px; }
+.chat-file img, .chat-file video { height: 100%; min-width: 48px; max-width: 100%; object-fit: cover; }
+.chat-file-name { display: grid; align-content: center; gap: 2px; max-height: 100%; padding: 8px 32px 8px 12px; overflow: hidden; overflow-wrap: anywhere; }
+a.chat-file:hover { border-color: rgb(var(--accent-rgb) / 0.5); }
+a.chat-file:focus-visible, .chat-file-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chat-file-remove { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 99px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 12px; cursor: pointer; }
+.agent-head select { margin-top: 4px; }
+.agent-actions select, .agent-head select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text-sec); font: inherit; font-size: 13px; }
+body[data-agent-open] .toast, body[data-agent-open] .tour-offer { right: min(440px, 100vw); }
+@media (min-width: 1200px) { body[data-agent-open] .shell { padding-right: 420px; } }
+@media (max-width: 900px) { body[data-agent-open] .toast { right: 20px; z-index: 49; } body[data-agent-open] .tour-offer { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .agent { transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.26s; }
+  .agent.open { transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); } /* visible at once: a hidden field cannot take focus */
+  .shell { transition: padding-right 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .chat-tool.running .chat-dot { animation: chat-pulse 1.2s ease-in-out infinite; }
+}
+@keyframes chat-pulse { 50% { opacity: 0.35; } }
+
+/* Guided tour (components/Tour.tsx) */
+button.side-link { width: 100%; border: 0; background: none; font: inherit; font-weight: 500; font-size: 14px; text-align: left; cursor: pointer; }
+button.side-link:hover { background: var(--card); }
+button.side-link:focus-visible, .tour-skip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tour-offer { position: fixed; right: 20px; bottom: 20px; z-index: 45; display: grid; gap: 12px; width: min(340px, calc(100vw - 32px)); padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); box-shadow: 0 12px 32px rgb(0 0 0 / 0.5); }
+/* The shade is the highlight's huge shadow. Closed (no target, or the next page is loading) the hole is filled with the
+   same shade, so it fades shut and opens again instead of jumping. components/Tour.tsx moves it every frame. */
+.tour-spot { position: fixed; left: 50%; top: 50%; z-index: 60; border-radius: 14px; pointer-events: none; background: rgb(0 0 0 / 0.66); box-shadow: 0 0 0 2px transparent, 0 0 0 200vmax rgb(0 0 0 / 0.66); }
+.tour-spot[data-open="true"] { background: transparent; box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax rgb(0 0 0 / 0.66); }
+.tour-card { position: fixed; left: 0; top: 0; width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); box-shadow: 0 16px 40px rgb(0 0 0 / 0.6); }
+.tour-card::backdrop { background: transparent; }
+.tour-card h2 { margin: 2px 0 6px; outline: none; }
+/* Four lines: the card keeps its height on most steps. */
+.tour-card #tour-body { min-height: 6.2em; color: var(--text-sec); }
+.tour-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.tour-lang { display: inline-flex; justify-self: start; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 99px; background: var(--elev); }
+.tour-lang button { padding: 3px 10px; border: 0; border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.tour-lang button:hover { color: var(--text); }
+.tour-lang button[aria-pressed="true"] { background: rgb(var(--accent-rgb) / 0.14); color: var(--text); }
+.tour-lang button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tour-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 16px; }
+.tour-skip { margin-right: auto; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.tour-skip:hover { color: var(--text); }
+@media (max-width: 900px) { button.side-link { width: auto; } }
+.tour-spot.leaving, .tour-card.leaving { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .tour-spot { animation: tour-fade 0.25s ease-out; transition: background-color 0.22s ease, box-shadow 0.22s ease, opacity 0.18s ease; }
+  .tour-card { animation: tour-rise 0.28s ease-out; transition: opacity 0.18s ease, scale 0.18s ease; }
+  .tour-card.leaving { scale: 0.98; }
+  .tour-text { animation: tour-rise 0.28s ease-out; }
+  .tour-offer { animation: tour-rise 0.35s ease-out; }
+}
+/* `translate`, not `transform`: the card's own position uses transform. */
+@keyframes tour-fade { from { opacity: 0; } }
+@keyframes tour-rise { from { opacity: 0; translate: 0 8px; } }

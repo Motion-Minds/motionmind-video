@@ -6,7 +6,7 @@
 
 **Make videos with your AI coding agent. MotionMind tracks, measures and shows every version.**<br>
 Promos, reels, product demos and tutorials built as HyperFrames projects by the agent you already use, with a local
-studio that works like MLflow for renders.
+studio to chat with it, review what it made and keep the version you like. Like MLflow, for renders.
 
 [![npm](https://img.shields.io/npm/v/motionmind?color=c9f24d&labelColor=0e0f11&style=flat-square)](https://www.npmjs.com/package/motionmind)
 [![License: MIT](https://img.shields.io/badge/license-MIT-c9f24d?style=flat-square&labelColor=0e0f11)](https://github.com/Motion-Minds/motionmind-video/blob/main/LICENSE)
@@ -18,9 +18,30 @@ studio that works like MLflow for renders.
 
 <sub>30-second walkthrough · <a href="https://github.com/Motion-Minds/motionmind-video/blob/main/docs/gallery/walkthrough.mp4">MP4 with sound (0.9 MB)</a> · made with MotionMind itself</sub>
 
-[What you get](#what-you-get) · [Quick start](#quick-start) · [Step by step](#step-by-step) · [Workflow](#workflow) · [Example prompts](#example-prompts) · [Studio](#the-studio) · [Install](#install) · [FAQ](#faq)
+[Chat](#chat-with-your-agent-right-in-the-studio) · [What you get](#what-you-get) · [Quick start](#quick-start) · [Step by step](#step-by-step) · [Workflow](#workflow) · [Example prompts](#example-prompts) · [Studio](#the-studio) · [Install](#install) · [FAQ](#faq)
 
 </div>
+
+---
+
+## Chat with your agent, right in the Studio
+
+No terminal needed: open **Chat with agent**, drop in a picture, say what you want, and the new version appears next to
+the old one.
+
+<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-chat.gif" alt="In MotionMind Studio an iced coffee picture is dropped on the chat panel; Claude Code builds, checks, renders and logs a new version, which is then opened and played" width="100%">
+<sub>A real conversation with Claude Code, with the waiting time sped up. The panel uses the Claude Code or Codex already
+installed on your computer. <a href="#chat-with-your-agent-in-the-studio">How it works and what it may do</a></sub>
+
+### Also new
+
+- 📎 **Attachments.** Paste, drop or pick images, video, audio, fonts and documents. Videos come with a sheet of their
+  frames, so the agent can see what is in them.
+- 🕘 **Chat history.** Every chat is saved in your workspace. Reopen one after a restart and carry on where you
+  stopped.
+- 🧭 **Guided tour.** A one-minute walk through the Studio on your own versions, in English or Indonesian.
+- 🤖 **AI clips with their recipe.** Model, prompt, seed and cost are kept with each generated clip, and Compare shows
+  what changed.
 
 ---
 
@@ -37,7 +58,8 @@ MotionMind gives the agent a **production process** and gives you a **record of 
 - a CLI that turns every render into a frozen, measured **version** (video, contact sheet, source snapshot, loudness,
   parameters, checksum);
 - a local **Studio** where you watch, compare side by side, leave time-stamped review comments, edit in HyperFrames
-  Studio without code, and promote a version to production — videos and image deliverables alike.
+  Studio without code, hand notes back to your agent in a chat, and promote a version to production — videos and image
+  deliverables alike.
 
 ## What you get
 
@@ -46,6 +68,7 @@ MotionMind gives the agent a **production process** and gives you a **record of 
 | 🧠 | **`motionmind` skill** | Four-gate workflow, HyperFrames rules, motion and sound guidance, QA checklist, screen-demo kit. Works with any agent that reads `SKILL.md`. |
 | ⌨️ | **`motionmind` CLI** | `setup`, `init`, `render`, `log`, `promote`, `review`, `track`, `compare`, `music`, `sfx`, `doctor`. The agent calls it; you can too. |
 | 🖥️ | **Studio** (`motionmind ui`) | Dashboard at `127.0.0.1:4310`: every version with player, 4:5 safe-area overlay, contact sheet, LUFS and QA status, parameters, stages, review comments and verdicts, compare, copy-as-prompt for your agent, docs. |
+| 🗨️ | **Agent chat** | Brief, revise and ask from the Studio, with your own Claude Code or Codex. Knows which version is open, takes attachments, keeps its history. |
 | 💬 | **Review** | Comments pinned to a moment in the video, resolve, **Approve / Request changes**; stored next to the version and read by the agent with `motionmind review`. |
 | 🖼️ | **Image deliverables** | Carousels, covers and thumbnails are versions too: `motionmind log <folder>` records count, size, aspect ratio and checksum, with the same stages and promote. |
 | 🎵 | **Music bed** | `motionmind music`: deterministic, sample-free 120 BPM beds with sections (tense, calm, groove, lift, outro), bells and ducking. |
@@ -84,7 +107,12 @@ motionmind doctor                 # Node, ffmpeg, Chrome, HyperFrames, skill, ag
 motionmind ui                     # Studio at http://127.0.0.1:4310 — keep it running
 ```
 
-In a second terminal, in the same folder:
+Then brief your agent, in whichever way you like:
+
+**In the Studio.** Click **Chat with agent** in the sidebar and write what you want (needs Claude Code or Codex, signed in
+once). First time here? **Take the tour** shows you around.
+
+**In a terminal.** Open a second one in the same folder:
 
 ```text
 $ claude            # or codex, gemini, opencode …
@@ -96,9 +124,9 @@ Expect a few rounds of conversation, not a one-shot: the agent stops at each gat
 
 ## Step by step
 
-Real recordings of MotionMind on the *Demo Coffee* brand (steps 1–4 from 0.3.1; the Studio steps 5–6 from the current release) that ships in `shared/brands/demo/`: two versions made
-with the agent already exist (`v1-steam` in production, `v2-first-sip` in staging), and an editor has exported a new
-cut. Every step below is a plain CLI command or a Studio click; your agent runs the same commands.
+Real recordings of MotionMind on the *Demo Coffee* brand that ships in `shared/brands/demo/` (terminal steps 1–4 from
+0.3.1, Studio steps 5–6 from the current release). In steps 1–4 two versions made with the agent already exist (`v1-steam`
+in production, `v2-first-sip` in staging), and an editor has exported a new cut. Every step below is a plain CLI command or a Studio click; your agent runs the same commands.
 
 **1. Create a workspace and check the machine.** `setup` makes the store and installs the skill; `doctor` checks
 Node, ffmpeg, HyperFrames with its Chrome, and your agent CLIs.
@@ -120,10 +148,10 @@ steps are written to the campaign's `LOG.md`.
 
 <img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/steps/4-track.gif" alt="motionmind track an export folder, a new file is autologged as a staging version" width="100%">
 
-**5. Review in the Studio.** `motionmind ui`, then open a version: player, QA status, loudness, the 4:5 safe-area
-overlay, stage, and a ready-made prompt to hand the next step to your agent.
+**5. Review in the Studio.** Open a version: player, QA status, the 4:5 safe-area overlay, and comments pinned to a
+moment (click the time to jump there). **Use in chat** hands the open comments to your agent as a ready-made prompt.
 
-<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/steps/5-studio.gif" alt="MotionMind Studio: all versions, then a version page with QA pill, loudness and the 4:5 safe-zone overlay while the video plays" width="100%">
+<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/steps/5-studio.gif" alt="MotionMind Studio: a version plays with the 4:5 safe-zone overlay, a review comment jumps to its moment, and the revision prompt opens in the agent chat" width="100%">
 
 **6. Compare.** A version's **Compare** button opens it next to its previous version, picked automatically; play both
 in sync and read what changed.
@@ -197,13 +225,67 @@ Revise acme/launch-15s v2: the CTA is too small and the second scene is rushed. 
 
 `motionmind ui` serves a local dashboard over the workspace (it only binds to `127.0.0.1`).
 
+### Chat with your agent in the Studio
+
+**Chat with agent** in the sidebar talks to the [Claude Code](https://code.claude.com/docs/en/setup) or
+[Codex](https://developers.openai.com/codex/cli) installed on your computer, with its own sign-in. It knows which version you
+have open, shows each step while it works, and can be stopped at any time.
+
+<table>
+<tr>
+<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-chat.jpg" alt="Codex answers in the chat which review comments are still open on the version beside it"><br><b>Ask about what is on screen</b><br><sub>Here Codex reads the review comments that are still open on the version you are looking at. <b>Read only</b> looks and answers without changing anything.</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-history.jpg" alt="Chat history with earlier conversations, each with its agent and time"><br><b>Pick up an earlier chat</b><br><sub>Chats are saved in the workspace (<code>.chats/</code>, kept out of git). Reopen, continue or delete them under <b>History</b>.</sub></td>
+</tr>
+</table>
+
+**Attachments.** Paste images, video or audio into the message, drop them on the panel, or press **Attach** (up to 2 GB per
+file). They go to `shared/uploads/`, and the agent copies what it uses into the version's project. Agents cannot watch a
+video or hear audio; for a video of up to 5 minutes they get a picture of its frames. Deleting a chat leaves its attachments
+there.
+
+**What it may do**
+
+| | Can make changes | Read only |
+|---|---|---|
+| **Claude Code** | Changes files in the workspace and runs `motionmind`, `ffprobe` and `npx hyperframes`. Anything else is refused unless your own Claude Code rules allow it. | Looks at files and answers |
+| **Codex** | Changes files in the workspace, in its sandbox and without internet access. HyperFrames cannot run there, so create and render versions with the Studio's buttons, or allow Codex to do it (below). | Looks at files and answers |
+
+The chat is off when the Studio is started with a `--host` that other computers can reach.
+
+<details>
+<summary>Let Codex create, check and render versions by itself</summary>
+
+Create `~/.codex/rules/motionmind.rules`, with the HyperFrames version from your projects' `package.json`:
+
+```python
+prefix_rule(pattern = ["motionmind"], decision = "allow")
+prefix_rule(pattern = ["npx", "hyperframes@0.8.214"], decision = "allow")
+prefix_rule(pattern = ["npx", "-y", "hyperframes@0.8.214"], decision = "allow")
+```
+
+These commands then run outside Codex's sandbox without asking, in **every** Codex session on your computer, not only in the
+Studio. *Read only* ignores the rule. Delete the file to undo it.
+
+</details>
+
+Using another agent? Every prompt in the Studio can be copied into it.
+
+### Take the tour
+
+**Take the tour** in the sidebar walks through adding a version, briefing an agent, review, stages and Compare on your own
+versions, in about a minute. Switch between English and Indonesian on its card.
+
+<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-tour.jpg" alt="The guided tour highlights the review panel of a version, with a card that explains it" width="100%">
+
+### The pages
+
 <table>
 <tr>
 <td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-runs.jpg" alt="All versions with stage, resolution and loudness"><br><b>All versions</b><br><sub>Every version with stage, resolution, loudness and engine, filtered by campaign or stage (the filter is kept in the URL; KPI tiles filter too).</sub></td>
 <td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-compare.jpg" alt="Two versions side by side"><br><b>Compare</b><br><sub>Two versions played in sync, with a table of what changed: parameters, loudness, size. Pick A and B is suggested (its previous version); versions are listed by campaign, newest logged first.</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-run.jpg" alt="One version with player and details"><br><b>Version page</b><br><sub>Player with 4:5 safe-area overlay, contact sheet, breakdown, parameters, stage, Edit in HyperFrames, Render, <b>Next step with your agent</b> (copy a prompt that revises this version from its open review notes, or starts the next version), and a Review panel: comments at a video time (click to jump), resolve, Approve / Request changes, keyboard shortcuts.</sub></td>
+<td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-run.jpg" alt="One version with player and details"><br><b>Version page</b><br><sub>Player with 4:5 safe-area overlay, contact sheet, breakdown, parameters, stage, Edit in HyperFrames, Render, <b>Next step with your agent</b> (use in the chat or copy a prompt that revises this version from its open review notes, or starts the next version), and a Review panel: comments at a video time (click to jump), resolve, Approve / Request changes, keyboard shortcuts.</sub></td>
 <td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-docs.jpg" alt="Skill documentation inside the Studio"><br><b>Docs</b><br><sub>The skill and its references, readable by you exactly as the agent reads them. Plus a Starter kit that turns a brief into a prompt.</sub></td>
 </tr>
 </table>
@@ -239,6 +321,26 @@ motionmind compare acme-launch-15s-v1 acme-launch-15s-v2
 motionmind promote acme-launch-15s-v2 --stage production
 motionmind review acme/launch-15s v2-calmer   # comments + verdict left in the Studio, for your agent
 ```
+
+### Generating video with an AI model?
+
+Record how each clip was made, so you can see which prompt, model or seed gave the version you kept:
+
+```bash
+motionmind log ./clip.mp4 --campaign acme/launch-15s --model veo-3 --prompt-file prompt.txt --seed 42 --cost 0.35
+motionmind compare acme-launch-15s-v1 acme-launch-15s-v2 --json   # both entries + the fields that changed
+```
+
+<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-ai.jpg" alt="Compare table of two AI-generated clips: model, prompt, seed and cost are marked as changed" width="100%">
+<sub>Part of the same comparison in the Studio, with example values.</sub>
+
+For automatic logging, have your generation script write `clip.gen.json` before `clip.mp4` in a tracked folder:
+
+```json
+{ "model": "veo-3", "prompt": "Slow push-in on a coffee cup", "seed": "42", "cost_usd": 0.35 }
+```
+
+All fields are optional. Put long seeds in quotes: JSON numbers lose digits above 2^53.
 
 ## Install
 
@@ -315,10 +417,10 @@ one-liner and the Claude Code plugin route.
 | `motionmind import <dir> b/c v1-slug` | copy an existing HyperFrames project into a new version |
 | `motionmind edit b/c [version] [--stop]` | open HyperFrames Studio on a version (or the tracked project); locks it for agents |
 | `motionmind render b/c [version] [--force]` | render with the pinned CLI, make the contact sheet, measure, update the record; production/archived versions need `--force` |
-| `motionmind log <video> --campaign b/c [--param k=v] [--metric k=n] [--stage staging\|production\|archived] [--force]` | record any video as a version; stage defaults to `staging` |
+| `motionmind log <video> --campaign b/c [--param k=v] [--metric k=n] [--stage staging\|production\|archived] [--force]` | record any video as a version; stage defaults to `staging`. AI-generated: `--model`, `--prompt`/`--prompt-file`, `--seed`, `--cost` |
 | `motionmind log <image\|folder> --campaign b/c [--title …] [--stage …]` | record an image deliverable (carousel, cover, thumbnail) as a version: a run folder is logged in place, other folders are copied; same stages and promote, no loudness QA |
 | `motionmind track <dir> --campaign b/c [--backfill]` · `untrack` · `tracked` · `watch [--once]` | autolog renders of a project you edit elsewhere |
-| `motionmind promote <run_id> --stage production\|staging\|archived [--force] [--campaign b/c]` · `list` · `compare <a> <b> [--campaign b/c]` | registry operations; production requires passing QA |
+| `motionmind promote <run_id> --stage production\|staging\|archived [--force] [--campaign b/c]` · `list [--json]` · `compare <a> <b> [--campaign b/c] [--json]` | registry operations; production requires passing QA |
 | `motionmind review b/c <version> [--comment "…" --at <s>] [--resolve <id>] [--approve\|--request-changes --note "…"]` | the version's review: comments pinned to a video time and a verdict, also left from the Studio version page |
 | `motionmind music --out x.wav --duration 15 --sections "0:tense,2:groove,5:outro"` | deterministic music bed; section numbers are bars (0-based), not seconds |
 | `motionmind sfx list [--query]` · `sfx scan` | SFX catalogue (built-in CC0 pack, or your library) |
@@ -370,6 +472,20 @@ the record and the Studio. That is also why it works with whichever agent and mo
 </details>
 
 <details>
+<summary><b>Do I need an API key for the chat? What does it cost?</b></summary>
+
+No key is needed. MotionMind starts the Claude Code or Codex on your computer, which uses the account you signed in with
+there, so a chat counts towards that plan's limits like any other session. MotionMind never sees your sign-in.
+</details>
+
+<details>
+<summary><b>Can I chat with Gemini CLI, OpenCode or another agent?</b></summary>
+
+Not in the panel yet: it supports Claude Code and Codex. Other agents work from their own terminal or app, in the same
+workspace, and every prompt in the Studio has a copy button.
+</details>
+
+<details>
 <summary><b>Is the output a video file?</b></summary>
 
 Yes, an H.264 `video.mp4` per version, next to its contact sheet and the HyperFrames source that produced it.
@@ -411,8 +527,9 @@ licence recorded.
 
 The Studio binds to `127.0.0.1`, answers only loopback host names (so a web page cannot reach it through DNS
 rebinding), and accepts form posts only from its own pages. Workspace HTML, SVG and Markdown are shown sandboxed, so a
-file an agent wrote cannot act as the Studio. HyperFrames is run with telemetry off. Your agent talks to its own model
-provider as usual. See [`SECURITY.md`](https://github.com/Motion-Minds/motionmind-video/blob/main/SECURITY.md).
+file an agent wrote cannot act as the Studio. HyperFrames is run with telemetry off. Your agent, also in the
+chat, sends what it reads (your messages, attachments and workspace files) to its own model provider as usual. Chats and
+attachments are stored only in your workspace, as plain files. See [`SECURITY.md`](https://github.com/Motion-Minds/motionmind-video/blob/main/SECURITY.md).
 </details>
 
 <details>

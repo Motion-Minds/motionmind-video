@@ -71,7 +71,12 @@ export function resolveServable(rel: string): string | null {
   return abs.startsWith(ROOT + path.sep) ? abs : null;
 }
 
-export const mediaUrl = (rel: string) => "/media/" + rel.split("/").map(encodeURIComponent).join("/");
+/** Changes with the file: after a new render an open page would otherwise keep playing the old video. */
+export function mediaUrl(rel: string): string {
+  const abs = resolveServable(rel);
+  const changed = abs ? fs.statSync(/* turbopackIgnore: true */ abs, { throwIfNoEntry: false })?.mtimeMs : undefined;
+  return `/media/${rel.split("/").map(encodeURIComponent).join("/")}${changed ? `?v=${Math.round(changed)}` : ""}`;
+}
 
 export function readText(rel: string | null): string | null {
   const abs = rel ? resolveServable(rel) : null;

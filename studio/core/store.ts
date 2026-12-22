@@ -46,6 +46,11 @@ export interface RegistryRun {
     palette?: string[];
     fonts?: string[];
     color_logic?: string;
+    /** AI-generated clips (core/generation.ts). */
+    model?: string;
+    prompt?: string;
+    seed?: string;
+    cost_usd?: number;
   };
   artifacts: Partial<Record<"html" | "mp4" | "contact_sheet" | "design_board" | "breakdown" | "src", string | null>> & {
     /** Image deliverable: the run's image files in display order (store-relative). */

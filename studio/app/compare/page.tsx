@@ -24,6 +24,11 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         LUFS: m?.integrated_lufs != null ? String(m.integrated_lufs) : "—",
         "True peak": m?.true_peak_dbfs != null ? `${m.true_peak_dbfs} dBFS` : "—",
         "Size (MB)": m?.size_mb != null ? String(m.size_mb) : "—",
+        // Only for AI-generated versions; the view fills in "—" when just one side has them.
+        ...(reg?.params.model ? { Model: reg.params.model } : {}),
+        ...(reg?.params.prompt ? { Prompt: reg.params.prompt } : {}),
+        ...(reg?.params.seed != null ? { Seed: String(reg.params.seed) } : {}),
+        ...(reg?.params.cost_usd != null ? { Cost: `$${reg.params.cost_usd}` } : {}),
         Concept: reg?.params.concept_name ?? "—",
         Hook: reg?.params.hook_copy ?? "—",
         CTA: reg?.params.cta_copy ?? "—",

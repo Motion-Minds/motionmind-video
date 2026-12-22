@@ -45,12 +45,13 @@ motionmind render <brand>/<campaign> v<N>-<slug>            # video.mp4 + contac
 motionmind log projects/<brand>/<campaign>/runs/<v>/video.mp4 --campaign <brand>/<campaign> \
   --stage staging --title "…" --param concept_name="…" --param hook_copy="…" --param cta_copy="…"
 motionmind log projects/<brand>/<campaign>/runs/<v> --campaign <brand>/<campaign> --title "…"   # image deliverable (carousel, cover): same stages, no loudness QA
+motionmind log <clip.mp4> --campaign <brand>/<campaign> --model <name> --prompt-file <txt> --seed <n> --cost <usd>   # clip made by an AI video model: record what you know, never guess
 motionmind promote <run_id> --stage production             # refused while QA fails; --force only on the user's explicit say-so
 motionmind review <brand>/<campaign> <version>              # reviewer verdict + comments with video times (open first)
 motionmind review <brand>/<campaign> <version> --resolve 3   # after the fix is in the new version; never --approve for the user
 motionmind music --out src/assets/audio/music.wav --duration 15 --bpm 120 --sections "0:tense,2:groove,5:outro"  # bars, not seconds
 motionmind sfx list [--query click]                         # licensed sound catalogue; copy what you use into the run
-motionmind list · motionmind compare <a> <b>
+motionmind list [--json] · motionmind compare <a> <b> [--json]   # --json when you need exact values
 ```
 
 Inside a run's `src/`: `npx hyperframes@<pinned> check` and `npx hyperframes@<pinned> snapshot --at 1,2.5,4 --no-end`

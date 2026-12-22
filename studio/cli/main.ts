@@ -1,18 +1,20 @@
 // `motionmind` — tracking + studio for code-made videos (HyperFrames and any .mp4), in the spirit of MLflow.
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, type ParseArgsConfig } from "node:util";
+import { generationParams } from "../core/generation.ts";
 import { isLoopback } from "../core/host.ts";
 import * as runs from "../core/runs.ts";
 import * as review from "../core/review.ts";
 import { musicBed } from "../core/music.ts";
 import * as sfx from "../core/sfx.ts";
 import { doctor, installSkill, packageVersion, setupWorkspace } from "../core/setup.ts";
-import { beatAutolog, clearAutolog, expandHome, isDir, parseCampaign, STAGES, Store, UserError, type Stage } from "../core/store.ts";
+import { beatAutolog, clearAutolog, expandHome, isDir, isFile, parseCampaign, STAGES, Store, UserError, type Stage } from "../core/store.ts";
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 process.env.MOTIONMIND_PACKAGE_DIR ??= PACKAGE_DIR;
@@ -38,6 +40,10 @@ Track & view:
   motionmind log <image|folder> --campaign <brand>/<campaign> [--version …] [--title …] [--stage …] [--param k=v]… [--notes …]
                                                                           image deliverable (carousel, cover): a run folder of
                                                                           the campaign is logged in place, other folders are copied
+           [--model <name>] [--prompt "…" | --prompt-file <txt>] [--seed <n>] [--cost <usd>]
+                                                                          how an AI-generated video or image was made; also read
+                                                                          from <file>.gen.json {"model","prompt","seed","cost_usd"}
+                                                                          next to the file, by autolog too (flags win)
   motionmind init <brand>/<campaign> <version> [--resolution portrait|landscape|square]   new version: HyperFrames project in the store
   motionmind import <folder> <brand>/<campaign> <version>
   motionmind edit <brand>/<campaign> [version] [--stop]                  HyperFrames Studio; no version = the tracked project
@@ -46,8 +52,8 @@ Track & view:
   motionmind review <brand>/<campaign> <version>                        print the version's review: verdict + comments (open first)
            [--comment "…" [--at <seconds>]] [--resolve <id>] [--reopen <id>]
            [--approve | --request-changes] [--note "…"] [--by <name>]  --by defaults to "agent"; reviewers use the Studio run page
-  motionmind list [--campaign <brand>/<campaign>]
-  motionmind compare <run_a> <run_b> [--campaign <brand>/<campaign>]   a version also works when only one campaign has it
+  motionmind list [--campaign <brand>/<campaign>] [--json]              --json prints the registry entries
+  motionmind compare <run_a> <run_b> [--campaign <brand>/<campaign>] [--json]   a version also works when only one campaign has it
   motionmind music --out <wav> --duration <s> [--bpm 120] [--seed 817]    original music bed (48 kHz stereo WAV, no samples)
            [--sections "0:groove,…"] [--bells "3.0,9.5"] [--duck 9.5:0.2]  sections: <bar>:<kind>, bar counted from 0 (not seconds);
                                                                           kind: tense|calm|groove|lift|outro
@@ -66,6 +72,7 @@ function args<const T extends Options>(argv: string[], options: T) {
   return parseArgs({ args: argv, options, allowPositionals: true, strict: true } as const);
 }
 
+const printJson = (value: unknown) => console.log(JSON.stringify(value, null, 2));
 const print = (r: runs.Result) => console.log(r.lines.join("\n"));
 
 function keyValues(list: string[] | undefined, numeric: boolean): Record<string, string | number> {
@@ -78,6 +85,18 @@ function keyValues(list: string[] | undefined, numeric: boolean): Record<string,
     out[item.slice(0, i)] = numeric ? Number(value) : value;
   }
   return out;
+}
+
+/** Generation flags of `log`; the prompt comes from the flag or a text file. */
+function generationFlags(v: { model?: string; prompt?: string; "prompt-file"?: string; seed?: string; cost?: string }) {
+  let prompt = v.prompt;
+  if (v["prompt-file"] !== undefined) {
+    if (prompt !== undefined) throw new UserError("Use either --prompt or --prompt-file.");
+    const file = path.resolve(expandHome(v["prompt-file"]));
+    if (!isFile(file)) throw new UserError(`Prompt file not found: ${file}`);
+    prompt = fs.readFileSync(file, "utf8");
+  }
+  return generationParams({ model: v.model, prompt, seed: v.seed, cost_usd: v.cost });
 }
 
 function stageOf(value: string | undefined): Stage | undefined {
@@ -180,7 +199,9 @@ async function main(argv: string[]) {
         campaign: { type: "string" }, version: { type: "string" }, src: { type: "string" }, title: { type: "string" }, stage: { type: "string" },
         "run-id": { type: "string" }, param: { type: "string", multiple: true }, metric: { type: "string", multiple: true }, notes: { type: "string" },
         sheet: { type: "string" }, breakdown: { type: "string" }, design: { type: "string" }, force: { type: "boolean" },
+        model: { type: "string" }, prompt: { type: "string" }, "prompt-file": { type: "string" }, seed: { type: "string" }, cost: { type: "string" },
       });
+      const params = { ...keyValues(values.param, false), ...generationFlags(values) };
       const target = need(positionals[0], "Video, image or image folder");
       const abs = path.resolve(store.root, expandHome(target));
       if (isDir(abs) || runs.isImageDeliverable(path.basename(abs))) {
@@ -188,12 +209,12 @@ async function main(argv: string[]) {
         if (unused.length) throw new UserError(`${unused.map((k) => `--${k}`).join(", ")} only apply to videos.`);
         return print(await runs.logImages(store, {
           campaign: need(values.campaign, "--campaign"), source: target, version: values.version, title: values.title, stage: stageOf(values.stage),
-          runId: values["run-id"], params: keyValues(values.param, false), notes: values.notes,
+          runId: values["run-id"], params, notes: values.notes,
         }));
       }
       return print(await runs.logVideo(store, {
         campaign: need(values.campaign, "--campaign"), video: target, version: values.version, src: values.src,
-        title: values.title, stage: stageOf(values.stage), runId: values["run-id"], params: keyValues(values.param, false),
+        title: values.title, stage: stageOf(values.stage), runId: values["run-id"], params,
         metrics: keyValues(values.metric, true) as Record<string, number>, notes: values.notes, sheet: values.sheet, breakdown: values.breakdown, design: values.design,
         force: values.force,
       }));
@@ -221,8 +242,9 @@ async function main(argv: string[]) {
       return print(runs.promote(store, need(positionals[0], "run_id"), need(stageOf(values.stage), "--stage"), values.force, campaign));
     }
     case "list": {
-      const { values } = args(rest, { campaign: { type: "string" } });
+      const { values } = args(rest, { campaign: { type: "string" }, json: { type: "boolean" } });
       const list = store.readRegistry().runs.filter((r) => !values.campaign || r.project === values.campaign);
+      if (values.json) return printJson(list);
       console.log(`${"RUN_ID".padEnd(34)} ${"VERSION".padEnd(26)} ${"STAGE".padEnd(11)} ${"RES".padEnd(10)} ${"LUFS".padEnd(7)} SOURCE`);
       for (const r of list) {
         const res = r.metrics.width ? `${r.metrics.width}x${r.metrics.height}` : "—";
@@ -249,15 +271,18 @@ async function main(argv: string[]) {
       return print({ lines: review.formatReview(t, review.readReview(store, t)) });
     }
     case "compare": {
-      const { values, positionals } = args(rest, { campaign: { type: "string" } });
+      const { values, positionals } = args(rest, { campaign: { type: "string" }, json: { type: "boolean" } });
       const campaign = values.campaign === undefined ? undefined : parseCampaign(values.campaign).campaign;
       const reg = store.readRegistry().runs;
       const [a, b] = [runs.findRun(reg, need(positionals[0], "run_a"), campaign), runs.findRun(reg, need(positionals[1], "run_b"), campaign)];
       const keys = [...new Set([...Object.keys(a.params), ...Object.keys(b.params)])].map((k) => [`params.${k}`, a.params[k], b.params[k]] as const);
       const metrics = ["width", "height", "fps", "duration_s", "size_mb", "integrated_lufs", "true_peak_dbfs"].map((k) => [`metrics.${k}`, a.metrics[k], b.metrics[k]] as const);
       const rows = [["run_id", a.run_id, b.run_id] as const, ["stage", a.stage, b.stage] as const, ...keys, ...metrics];
-      const cell = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0, 44).padEnd(44);
-      for (const [k, va, vb] of rows) console.log(`${k.padEnd(28)} ${cell(va)} ${cell(vb)}${JSON.stringify(va) === JSON.stringify(vb) ? "" : "  ≠"}`);
+      const same = (va: unknown, vb: unknown) => JSON.stringify(va) === JSON.stringify(vb);
+      if (values.json) return printJson({ a, b, changed: rows.filter(([, va, vb]) => !same(va, vb)).map(([k]) => k) });
+      // One line per row: a prompt's line breaks would tear the table apart.
+      const cell = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v)).replace(/\s+/g, " ").slice(0, 44).padEnd(44);
+      for (const [k, va, vb] of rows) console.log(`${k.padEnd(28)} ${cell(va)} ${cell(vb)}${same(va, vb) ? "" : "  ≠"}`);
       return;
     }
     case "music": {

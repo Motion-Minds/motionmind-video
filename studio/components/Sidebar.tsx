@@ -3,8 +3,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { AutologStatus } from "@/core/store";
+import { openAgent } from "./AgentPanel";
 import { AutologBadge } from "./AutologStatus";
 import { BrandMark } from "./BrandMark";
+import { startTour } from "./Tour";
 
 const ICONS: Record<string, React.ReactNode> = {
   video: (
@@ -36,6 +38,13 @@ const ICONS: Record<string, React.ReactNode> = {
     </>
   ),
   docs: <path d="M5 4.5h9l5 5v10a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19.5v-13.5a1.5 1.5 0 0 1 1-1.5zM14 4.5v5h5M8 13h8M8 16.5h5" />,
+  tour: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+    </>
+  ),
+  agent: <path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6.5L7 20v-3.5H6a2 2 0 0 1-2-2zM8.5 10.5h7" />,
   starter: <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" />,
 };
 
@@ -89,7 +98,7 @@ export function Sidebar({ counts, runCategories, autolog }: SidebarProps) {
         </span>
       </Link>
 
-      <Link href="/new" className={`btn primary side-cta ${section === "new" ? "active" : ""}`}>
+      <Link href="/new" data-tour="new" className={`btn primary side-cta ${section === "new" ? "active" : ""}`}>
         + New version
       </Link>
 
@@ -100,6 +109,10 @@ export function Sidebar({ counts, runCategories, autolog }: SidebarProps) {
         </div>
         <div className="side-group">
           <span className="side-label">Workspace</span>
+          <button type="button" className="side-link" data-tour="agent" onClick={() => openAgent()}>
+            <Icon name="agent" />
+            <span>Chat with agent</span>
+          </button>
           {item("starter", "/starter", "Starter kit")}
           {item("all", "/", "All versions", counts.all)}
           {item("campaigns", "/campaigns", "Campaigns", counts.campaigns)}
@@ -108,6 +121,10 @@ export function Sidebar({ counts, runCategories, autolog }: SidebarProps) {
         <div className="side-group">
           <span className="side-label">Reference</span>
           {item("docs", "/docs", "Docs")}
+          <button type="button" className="side-link" data-tour="tour" onClick={startTour}>
+            <Icon name="tour" />
+            <span>Take the tour</span>
+          </button>
         </div>
       </nav>
       <AutologBadge initial={autolog} />

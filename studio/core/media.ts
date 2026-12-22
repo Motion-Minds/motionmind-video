@@ -124,14 +124,14 @@ let drawtext: Promise<boolean> | undefined;
 const hasDrawtext = () =>
   (drawtext ??= run("ffmpeg", ["-hide_banner", "-filters"], BIG).then((r) => /^\s*\S+\s+drawtext\s/m.test(r.stdout), () => false));
 
-/** One frame per second, 10 per row, each stamped with its time when ffmpeg can draw text. */
-export async function contactSheet(video: string, out: string, durationS: number): Promise<void> {
-  const rows = Math.max(1, Math.ceil((durationS || 1) / 10));
+/** One frame every `every` seconds, 10 per row, each stamped with its time when ffmpeg can draw text. */
+export async function contactSheet(video: string, out: string, durationS: number, every = 1): Promise<void> {
+  const rows = Math.max(1, Math.ceil((durationS || 1) / every / 10));
   const font = LABEL_FONTS.find(isFile);
   const label = font && (await hasDrawtext())
     ? `,drawtext=fontfile='${font.replace(/:/g, "\\:")}':text='%{pts\\:hms}':x=8:y=h-34:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=6`
     : "";
-  await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", `fps=1,scale=270:-2${label},tile=10x${rows}:padding=6:color=white`, "-frames:v", "1", out], BIG);
+  await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", `fps=1/${every},scale=270:-2${label},tile=10x${rows}:padding=6:color=white`, "-frames:v", "1", out], BIG);
 }
 
 export const aspectOf = (m: { width?: number; height?: number }) =>

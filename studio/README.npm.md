@@ -16,8 +16,11 @@ This package gives you three things:
   four-gate workflow (concepts → storyboard → review → production), HyperFrames rules, motion and sound guidance, QA.
 - **`motionmind` CLI**: creates versions, renders them with a pinned HyperFrames, measures loudness, records everything,
   and refuses to promote a version that misses the loudness rules unless you override it.
-- **MotionMind Studio** (`motionmind ui`): a local dashboard to watch, compare and promote versions, with QA status per
-  version.
+- **MotionMind Studio** (`motionmind ui`): a local dashboard to watch, review, compare and promote versions, and to chat
+  with the Claude Code or Codex on your computer: attach a picture or clip, say what to change, and the new version
+  appears. New here? It has a guided tour.
+
+<img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-chat.gif" alt="A picture is dropped on the chat panel in MotionMind Studio; Claude Code makes a new version with it" width="100%">
 
 ## Install
 
@@ -42,7 +45,7 @@ motionmind doctor              # checks Node, ffmpeg, Chrome, HyperFrames, skill
 motionmind ui                  # Studio at http://127.0.0.1:4310
 ```
 
-Then, in the same folder, ask your agent:
+Then click **Chat with agent** in the Studio, or start your agent in the same folder, and ask:
 
 ```text
 Use the motionmind skill. A 15-second 9:16 promo for my coffee shop "Kopi Senja",
@@ -62,6 +65,7 @@ Any `.mp4` can be recorded, whatever made it:
 motionmind track ~/Movies/HyperFrames/my-video --campaign acme/launch-15s   # every HyperFrames render becomes a version
 motionmind track ~/Exports/premiere --campaign acme/launch-15s-cut          # every new .mp4 in an export folder
 motionmind log ./final.mp4 --campaign acme/launch-15s --param skill_engine="my-skill"
+motionmind log ./clip.mp4 --campaign acme/launch-15s --model veo-3 --prompt-file prompt.txt --seed 42 --cost 0.35   # AI-generated
 ```
 
 ## Commands
@@ -71,7 +75,7 @@ motionmind log ./final.mp4 --campaign acme/launch-15s --param skill_engine="my-s
 | `setup` · `doctor` · `skill install` | workspace, prerequisites, agent skill |
 | `ui` · `watch` | Studio (loopback only, sandboxed workspace files) and autolog of tracked projects |
 | `init` · `import` · `edit` · `render` | author, edit (HyperFrames Studio) and render versions; production/archived versions are frozen (`render --force` overrides) |
-| `log` · `track` · `promote` · `list` · `compare` | record, stage and compare versions; new versions start as `staging`, production requires −14 ±0.5 LUFS and true peak ≤ −1 dBFS (`--force` overrides); `--campaign` narrows a bare version |
+| `log` · `track` · `promote` · `list` · `compare` | record, stage and compare versions; new versions start as `staging`, production requires −14 ±0.5 LUFS and true peak ≤ −1 dBFS (`--force` overrides); `--campaign` narrows a bare version; `list` and `compare` take `--json` |
 | `music` · `sfx` | deterministic music bed, CC0 starter SFX pack |
 
 `motionmind help` lists every option.

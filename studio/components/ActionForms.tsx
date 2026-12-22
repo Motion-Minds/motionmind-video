@@ -385,6 +385,35 @@ export function PromoteForm({ runId, version, stage, qaIssues }: { runId: string
   );
 }
 
+/** Optional: how an AI-generated file was made. Blank fields are not recorded. */
+function GenerationFields() {
+  return (
+    <details className="how">
+      <summary>AI generation (optional)</summary>
+      <div className="form">
+        <div className="form-row">
+          <label className="field">
+            Model
+            <input name="model" placeholder="e.g. veo-3" />
+          </label>
+          <label className="field">
+            Seed
+            <input name="seed" inputMode="numeric" pattern="-?[0-9]+" title="A whole number" />
+          </label>
+          <label className="field">
+            Cost (US$)
+            <input name="cost" inputMode="decimal" pattern="[0-9]*\.?[0-9]+" title="US dollars, e.g. 0.35" placeholder="e.g. 0.35" />
+          </label>
+        </div>
+        <label className="field">
+          Prompt
+          <textarea name="prompt" rows={4} />
+        </label>
+      </div>
+    </details>
+  );
+}
+
 export function LogForm(props: { brand: string; campaign: string; version: string; defaultTitle: string; defaultSkill: string }) {
   const [state, action, pending] = useActionState(flashing(logRun), null);
   const [stage, setStage] = useState("staging");
@@ -431,6 +460,7 @@ export function LogForm(props: { brand: string; campaign: string; version: strin
         Notes
         <input name="notes" />
       </label>
+      <GenerationFields />
       {stage === "production" && <ForceQa label="Log as production even if QA fails" />}
       <Submit pending={pending} label="Log this version" pendingLabel="Measuring & logging…" cli="motionmind log" />
       <Result state={state?.ok ? null : state} />
@@ -479,6 +509,7 @@ export function LogImagesForm(props: { brand: string; campaign: string; version:
         Notes
         <input name="notes" />
       </label>
+      <GenerationFields />
       <Submit pending={pending} label="Log these images" pendingLabel="Logging…" cli="motionmind log" />
       <Result state={state?.ok ? null : state} />
     </form>

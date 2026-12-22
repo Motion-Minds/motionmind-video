@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.5.0
+
+Chat with your agent in the Studio, a guided tour, and a record of how AI-generated clips were made. 0.4.0 was tagged but
+not published to npm, so an update from npm (0.3.2) also brings everything listed under 0.4.0.
+
+- **AI-generated clips are recorded with how they were made.** `motionmind log` takes `--model`, `--prompt` (or
+  `--prompt-file`), `--seed` and `--cost`; the Studio's log forms have the same fields. A generation script can write
+  `<file>.gen.json` next to its output instead, which `log` and autolog both read. The version page and Compare show the
+  values, and `motionmind compare` marks what changed.
+- **Chat with your agent in the Studio, without a terminal.** **Chat with agent** in the sidebar opens a panel beside
+  every page that runs the **Claude Code** or **Codex** installed on this computer, with its own sign-in. It knows which
+  version is open, shows what it is doing, can be stopped, and new versions appear when it is done. Prompts have **Use in
+  chat** next to copy. What the agent may do is limited:
+  - Claude Code may change files in the workspace and run `motionmind`, `ffprobe` and `npx hyperframes`; anything else is
+    refused unless your own Claude Code rules allow it.
+  - Codex works in its sandbox: it may change files in the workspace, without internet access. HyperFrames cannot run
+    there, so versions are created and rendered with the Studio's buttons, or by Codex itself once you add the rule from
+    the README.
+  - *Read only* changes nothing with either.
+
+  The chat is off when the Studio is started with a `--host` other computers can reach. Chats are saved
+  in the workspace (`.chats/`, kept out of git) and can be reopened, continued and deleted under **History**.
+  Images, video, audio, fonts, PDF and text files can be attached: paste them, drop them on the panel or press **Attach**.
+  They are kept in `shared/uploads/` (also out of git), and the agent copies what a video uses into its project. For a
+  video of up to 5 minutes it also gets a picture of its frames, because agents cannot watch videos.
+- **Guided tour of the Studio.** Offered once on the first visit and always available as **Take the tour** in the
+  sidebar: it walks through adding a version, briefing an agent, the chat, review, stages and Compare on one of your own versions,
+  and leaves out what the workspace does not have yet. Arrow keys move, Esc closes; the page behind it cannot be changed.
+  The tour can be read in English or Indonesian (switch on its card; it follows the browser's language at first).
+  Highlight, card and page glide between steps; with reduced motion turned on they change at once.
+- After a new render, an open version page plays the new video instead of the one it had already loaded.
+- Narrow windows no longer scroll sideways because of hidden term definitions, and a workspace without output says so
+  instead of “No versions match this filter”.
+- `motionmind list --json` and `motionmind compare --json` print the registry entries for scripts and agents.
+- New README, with recordings of the chat and the current Studio.
+
 ## 0.4.0
 
 Studio usability pass, from three rounds of a heuristic review.

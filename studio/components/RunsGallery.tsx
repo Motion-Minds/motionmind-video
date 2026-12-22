@@ -61,8 +61,8 @@ export function RunsGallery({ runs, hideEmpty = false }: { runs: RunCard[]; hide
         )}
       </div>
       {shown.length === 0 ? (
-        <div className="empty">
-          No versions match this filter.{" "}
+        <div className="empty" data-tour="versions">
+          {active ? "No versions match this filter. " : "No finished versions yet."}
           {active && (
             <Link href={href({ campaign: null, stage: null })} replace scroll={false} style={{ textDecoration: "underline" }}>
               Clear filters
@@ -70,7 +70,7 @@ export function RunsGallery({ runs, hideEmpty = false }: { runs: RunCard[]; hide
           )}
         </div>
       ) : (
-        <div className="grid cards">
+        <div className="grid cards" data-tour="versions">
           {shown.map((r) => (
             <Link key={r.key} href={r.href} className="run-card">
               <div className="thumb">
