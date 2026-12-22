@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+Chat with your agent in the Studio, a guided tour, and a record of how AI-generated clips were made. 0.4.0 was tagged but
+not published to npm, so an update from npm (0.3.2) also brings everything listed under 0.4.0.
 
 - **AI-generated clips are recorded with how they were made.** `motionmind log` takes `--model`, `--prompt` (or
   `--prompt-file`), `--seed` and `--cost`; the Studio's log forms have the same fields. A generation script can write
@@ -31,6 +34,7 @@
 - Narrow windows no longer scroll sideways because of hidden term definitions, and a workspace without output says so
   instead of “No versions match this filter”.
 - `motionmind list --json` and `motionmind compare --json` print the registry entries for scripts and agents.
+- New README, with recordings of the chat and the current Studio.
 
 ## 0.4.0
 

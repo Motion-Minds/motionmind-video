@@ -1,6 +1,6 @@
 {
   "name": "motionmind",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Make videos with your AI coding agent (HyperFrames) and track every version: agent skill, CLI and a local studio — MLflow-style.",
   "keywords": [
     "video",
