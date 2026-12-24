@@ -14,7 +14,7 @@ Walk this list on the rendered file, fix, re-render. Report the numbers, not "lo
 
 ## Sound
 - [ ] −14 LUFS ±0.5 integrated, true peak ≤ −1 dBFS (numbers from `motionmind render`).
-- [ ] Every cue lands on its event (scrub the key moments); no SFX tail into the next cue; music ends with the fade.
+- [ ] `motionmind sfx check` has no ✗ and every cue lands on its event (scrub the key moments); no SFX tail into the next cue; music ends with the fade.
 - [ ] Every sound and track has a licence recorded (catalogue or `manifest.json`).
 
 ## Determinism (before production)

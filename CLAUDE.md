@@ -48,6 +48,8 @@ measured version in a file-based store. There is no database or background servi
   projects use `HF_VERSION`; existing ones use the version pinned in their own `package.json`.
 - `core/generation.ts` validates how an AI-generated clip was made (model, prompt, seed, cost). The values live in the
   run's `params`, from `log` flags, the Studio form or a `<file>.gen.json` sidecar; a bad sidecar warns, never fails.
+- `core/sfx-check.ts` compares `plan/sfx.md` with a version's `<audio>` clips (there, on time, at its level), measured by
+  `core/loudness.ts`. Keep it that small: everything further belongs in the separate motionmind-sfx repo, which reads the same plan.
 - `lib/hub.ts` is the Studio's read layer. It combines the `projects/` tree with the registry on every request, so runs
   that exist on disk but were never logged also show up (`registry: null`).
 - Autolog is a loop in the CLI process (`motionmind ui` / `watch`) that polls tracked projects with `scanTracked`. It
