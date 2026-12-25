@@ -5,22 +5,24 @@ import { revalidatePath } from "next/cache";
 import { generationParams } from "@/core/generation";
 import * as review from "@/core/review";
 import * as runs from "@/core/runs";
-import { resolveUnnamedVersion, SLUG, VERSION, UserError } from "@/core/store";
-import { finishRender, renderKey, startRender } from "@/lib/renders";
+import { versionName } from "@/core/naming";
+import { nextVersionNumber, SLUG, VERSION, UserError } from "@/core/store";
+import * as tidy from "@/core/tidy";
+import { finishRender, renderKey, renderStartedAt, startRender } from "@/lib/renders";
 import { STAGES, getRun, readRegistry, store, type Stage } from "@/lib/hub";
 
 /**
  * `output` is the CLI's own wording (kept as "Technical details"); `summary` and `notes` are what the Studio shows
- * first: one plain sentence, plus the lines that need attention (QA, warnings, forced overwrites, renumbering).
+ * first: one plain sentence, plus the lines that need attention (QA, warnings, forced overwrites).
  */
-export type ActionState = { ok: boolean; output: string; href?: string; summary?: string; notes?: string[] } | null;
+export type ActionState = { ok: boolean; output: string; href?: string; summary?: string; notes?: string[]; trashId?: string } | null;
 
 /** CLI lines worth surfacing above the details: they change what the person should do next. */
 const IMPORTANT = /^(Warning|QA|Forced)\b/;
 
-function human(res: ActionState, summary: string, extraNotes: (string | null)[] = []): ActionState {
+function human(res: ActionState, summary: string): ActionState {
   if (!res?.ok) return res;
-  const notes = [...extraNotes.filter((n): n is string => Boolean(n)), ...res.output.split("\n").map((l) => l.trim()).filter((l) => IMPORTANT.test(l))];
+  const notes = res.output.split("\n").map((l) => l.trim()).filter((l) => IMPORTANT.test(l));
   return { ...res, summary, notes };
 }
 
@@ -55,8 +57,7 @@ function target(form: FormData): { campaign: string; version: string } | UserErr
   const campaign = campaignOf(form);
   if (campaign instanceof UserError) return campaign;
   const raw = text(form, "version");
-  // The form pre-fills "v<N>-" so a name can be typed after it; left as is, it means version v<N> without a name.
-  const version = raw.toLowerCase().replace(/-+$/, "");
+  const version = raw.toLowerCase();
   return VERSION.test(version)
     ? { campaign, version }
     : new UserError(`Version '${raw}' isn't valid. Use v + a number, optionally followed by a short name: v1 or v1-first-cut (${SLUG_HINT}).`);
@@ -64,30 +65,26 @@ function target(form: FormData): { campaign: string; version: string } | UserErr
 
 const fail = (err: UserError): ActionState => ({ ok: false, output: err.message });
 
+/** Where a new version goes. The person only names it: the number is always the campaign's next free one. */
+function newTarget(form: FormData): { campaign: string; version: string } | UserError {
+  const campaign = campaignOf(form);
+  return campaign instanceof UserError ? campaign : { campaign, version: versionName(nextVersionNumber(store, campaign), text(form, "name")) };
+}
+
 export async function initRun(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const t = target(form);
+  const t = newTarget(form);
   if (t instanceof UserError) return fail(t);
   const resolution = text(form, "resolution");
   if (!RESOLUTIONS.includes(resolution)) return { ok: false, output: `Unknown resolution: ${resolution}` };
-  const { version, note } = newVersion(t);
-  return human(await attempt(() => runs.initRun(store, { ...t, version, resolution })), `Created ${version} in ${t.campaign}. Its HyperFrames project is ready to edit.`, [note]);
+  return human(await attempt(() => runs.initRun(store, { ...t, resolution })), `Created ${t.version} in ${t.campaign}. Opening it…`);
 }
-
-/** A new run without a name takes vN if that number is still free, else the next free number; the person is told which. */
-function newVersion(t: { campaign: string; version: string }): { version: string; note: string | null } {
-  const r = resolveUnnamedVersion(store, t.campaign, t.version);
-  if (r.moved) return { version: r.version, note: `${t.version} already exists in ${t.campaign}, so this version was created as ${r.version}.` };
-  return { version: r.version, note: /^v\d+$/.test(r.version) ? `No name given: created as ${r.version}. A short name (e.g. ${r.version}-first-cut) makes versions easier to tell apart.` : null };
-}
-
 
 export async function importRun(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const t = target(form);
+  const t = newTarget(form);
   if (t instanceof UserError) return fail(t);
   const source = text(form, "source");
   if (!path.isAbsolute(source) && !source.startsWith("~/")) return { ok: false, output: "Enter the HyperFrames project folder path (absolute or ~/…, e.g. ~/Movies/my-video)." };
-  const { version, note } = newVersion(t);
-  return human(await attempt(() => runs.importRun(store, { source, ...t, version })), `Imported into ${t.campaign} as ${version}. The original folder was not changed.`, [note]);
+  return human(await attempt(() => runs.importRun(store, { source, ...t })), `Copied into ${t.campaign} as ${t.version}. The original folder was not changed. Opening it…`);
 }
 
 export async function trackProject(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -146,6 +143,34 @@ export async function promoteRun(_prev: ActionState, form: FormData): Promise<Ac
   if (!STAGES.includes(stage)) return { ok: false, output: `Unknown stage: ${stage}` };
   if (!readRegistry().some((r) => r.run_id === runId)) return { ok: false, output: `Version '${runId}' is not logged yet.` };
   return human(await attempt(() => runs.promote(store, runId, stage, form.get("force") === "on")), `Stage changed to ${stage}.`);
+}
+
+/** A version picked by clicking its card: it exists, so its name is taken as it is. */
+const picked = (form: FormData): tidy.VersionRef => ({ campaign: `${text(form, "brand")}/${text(form, "campaign")}`, version: text(form, "version") });
+
+export async function pinVersion(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(() => tidy.setPinned(store, picked(form), form.get("pinned") === "on"));
+}
+
+export async function deleteVersion(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const ref = picked(form);
+  const [brand, name] = ref.campaign.split("/");
+  if (renderStartedAt(renderKey(brand, name, ref.version))) return { ok: false, output: `${ref.version} is rendering. Wait for it to finish, or cancel it first.` };
+  let trashId: string | undefined;
+  const res = await attempt(() => {
+    const done = tidy.deleteVersion(store, ref);
+    trashId = done.trashId;
+    return done;
+  });
+  return res && { ...res, trashId };
+}
+
+export async function restoreVersion(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(() => tidy.restoreVersion(store, text(form, "id")));
+}
+
+export async function purgeVersion(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(() => tidy.purgeVersion(store, text(form, "id")));
 }
 
 /** "AI generation" fields of the log forms. Call inside attempt(): a bad seed or cost throws a UserError. */

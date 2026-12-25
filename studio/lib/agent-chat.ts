@@ -5,6 +5,7 @@ import { AGENT_IDS, AGENT_MODES, runTurn, type AgentEvent, type AgentId } from "
 import { chatTitle, deleteChat, newChatId, readChat, saveChat, type ChatItem } from "../core/chats.ts";
 import { checkUploads, describeUploads, viewable } from "../core/uploads.ts";
 import { SLUG, UserError, VERSION, type Store } from "../core/store.ts";
+import { pendingReplies } from "./answers.ts";
 
 export type { ChatItem };
 
@@ -84,6 +85,9 @@ export function pageContext(pathname: string): string | null {
 
 export const chatRunning = () => chat.since !== null;
 
+/** The agent stopped for a decision; its small button stays until the user answers. */
+export const chatWaiting = () => !chatRunning() && pendingReplies(chat.items).length > 0;
+
 const state = (): ChatState => ({ id: chat.id, items: chat.items, since: chat.since, agent: chat.agent });
 
 /** Current state at once, then every change; returns the unsubscribe function. */
@@ -93,23 +97,27 @@ export function subscribe(listener: (update: ChatUpdate) => void): () => void {
   return () => chat.listeners.delete(listener);
 }
 
-/** Start a turn; returns once it is running. The promise it returns inside `finished` settles when the turn is over. */
-export function sendMessage(store: Store, o: { text: unknown; mode: unknown; agent: unknown; page?: unknown; files?: unknown }): { finished: Promise<void> } {
+/**
+ * Start a turn; returns once it is running. The promise it returns inside `finished` settles when the turn is over.
+ * `fresh` starts a new conversation with this message; the one before stays in the history.
+ */
+export function sendMessage(store: Store, o: { text: unknown; mode: unknown; agent: unknown; page?: unknown; files?: unknown; fresh?: unknown }): { finished: Promise<void> } {
   const text = typeof o.text === "string" ? o.text.trim() : "";
   const mode = AGENT_MODES.find((m) => m === o.mode);
   const agent = AGENT_IDS.find((a) => a === o.agent);
   const files = checkUploads(store, o.files);
+  const fresh = o.fresh === true;
   if ((!text && !files.length) || !mode || !agent) throw new UserError("Write a message first.");
   if (text.length > MAX_MESSAGE) throw new UserError(`That message is too long (${MAX_MESSAGE.toLocaleString("en")} characters at most).`);
   if (chatRunning()) throw new UserError("The agent is still working on your last message.");
 
   // Another agent would know nothing of what was said so far.
-  if (chat.agent && chat.agent !== agent) throw new UserError("Start a new chat to switch to another agent.");
+  if (!fresh && chat.agent && chat.agent !== agent) throw new UserError("Start a new chat to switch to another agent.");
 
   const context = pageContext(String(o.page ?? ""));
   const message = [text, describeUploads(store, files), context && `[Open in the Studio: ${context}]`].filter(Boolean).join("\n\n");
   const images = viewable(store, files);
-  const earlier = transcript(store, chat.items);
+  const earlier = fresh ? "" : transcript(store, chat.items);
   const controller = new AbortController();
   const tools = new Map<string, ChatItem>();
   let writing: ChatItem | null = null;
@@ -139,7 +147,8 @@ export function sendMessage(store: Store, o: { text: unknown; mode: unknown; age
     });
 
   // May throw (not installed, reachable from the network): before anything is shown as sent.
-  const turn = start(chat.session);
+  const turn = start(fresh ? null : chat.session);
+  if (fresh) newChat();
   chat.controller = controller;
   chat.agent = agent;
   if (!chat.id) Object.assign(chat, { id: newChatId(), createdAt: new Date().toISOString() });

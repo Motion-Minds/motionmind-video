@@ -26,7 +26,7 @@ const nextVersion = (n: number) => `v${n}-<short-name>`;
 export function versionPrompts(o: { brand: string; campaign: string; version: string; aspect: string | null; review: Review; nextVersion: number }): AgentPrompt[] {
   const notes = reviewNotes(o.review);
   const revise = notes
-    ? build("revision", { brand: o.brand, campaign: o.campaign, run: o.version, notes }, "Revise this version", "Your open review notes, in video order, for the agent to fix in this version.")
+    ? build("revision", { brand: o.brand, campaign: o.campaign, run: o.version, notes }, "Copy prompt to revise this version", "Your open review notes, in video order, for the agent to fix in this version.")
     : null;
   const next = build(
     "new-version",
@@ -38,7 +38,7 @@ export function versionPrompts(o: { brand: string; campaign: string; version: st
       format: formatFor(o.aspect),
       extra: `Start from ${o.version}.`,
     },
-    `Make v${o.nextVersion} from this version`,
+    `Copy prompt to make v${o.nextVersion}`,
     notes ? "A new version that takes these review notes as its changes." : "A new version based on this one; add what should change.",
   );
   return [revise, next].filter((p): p is AgentPrompt => p !== null);

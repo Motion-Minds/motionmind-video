@@ -4,7 +4,7 @@ import path from "node:path";
 import { beforeEach, test, type TestContext } from "node:test";
 import { chatExposed, claudeArgs, claudeReader, codexArgs, codexReader, installedAgents, toolLabel } from "../core/agent.ts";
 import { deleteChat, listChats, readChat } from "../core/chats.ts";
-import { chatRunning, newChat, openChat, pageContext, removeChat, sendMessage, stopTurn, subscribe, type ChatItem, type ChatUpdate } from "../lib/agent-chat.ts";
+import { chatRunning, chatWaiting, newChat, openChat, pageContext, removeChat, sendMessage, stopTurn, subscribe, type ChatItem, type ChatUpdate } from "../lib/agent-chat.ts";
 import { tempDir, tempStore } from "./helpers.ts";
 
 beforeEach(() => newChat());
@@ -72,6 +72,12 @@ test("tool labels show workspace paths, and full paths outside it", () => {
   assert.equal(toolLabel("Edit", { file_path: "/w/projects/a.html" }, "/w"), "Edit projects/a.html");
   assert.equal(toolLabel("Read", { file_path: "/etc/hosts" }, "/w"), "Read /etc/hosts");
   assert.equal(toolLabel("Bash", { command: "cd /w/projects/a/src && cp /w/shared/x.png assets/" }, "/w"), "Run cp shared/x.png assets/");
+  // A real root of this platform: backslashes and a drive letter on Windows.
+  const root = path.resolve("/w");
+  const image = path.join(root, "shared", "x.png");
+  assert.equal(toolLabel("Edit", { file_path: image }, root), "Edit shared/x.png");
+  assert.equal(toolLabel("Bash", { command: `ffprobe ${root}${path.sep}x.mp4` }, root), "Run ffprobe x.mp4");
+  assert.equal(toolLabel("Bash", { command: `ffprobe ${root.split(path.sep).join("/")}/x.mp4` }, root), "Run ffprobe x.mp4");
 });
 
 test("the open page is passed on only when it is a real version or campaign address", () => {
@@ -224,6 +230,20 @@ test("a conversation is saved as it goes, kept out of git, and continues after a
   assert.equal(readChat(store, saved.id).items.length, 4);
 });
 
+test("the chat waits for an answer when the agent offered replies, also after reopening it", { skip }, async (t) => {
+  const store = tempStore(t);
+  fakeAgent(t, `say({type:"assistant",message:{content:[{type:"text",text:/Go$/.test(input.trim())?"Done.":"Ready?\\n[[Go|Not yet]]"}]}});say({type:"result",is_error:false});`);
+  await sendMessage(store, { text: "Make a promo", mode: "edit", agent: "claude" }).finished;
+  assert.equal(chatWaiting(), true);
+  const [saved] = listChats(store);
+  newChat();
+  assert.equal(chatWaiting(), false);
+  openChat(store, saved.id);
+  assert.equal(chatWaiting(), true);
+  await sendMessage(store, { text: "Go", mode: "edit", agent: "claude" }).finished;
+  assert.equal(chatWaiting(), false);
+});
+
 test("when the agent no longer has a conversation, it gets the earlier messages and goes on", { skip }, async (t) => {
   const store = tempStore(t);
   const dir = fakeAgent(
@@ -268,4 +288,26 @@ test("deleting the open chat closes it; a running one cannot be deleted or left 
   const items = watch(t);
   removeChat(store, id);
   assert.deepEqual([items(), listChats(store)], [[], []]);
+});
+
+test("the agent box starts a conversation of its own, with any agent; the one before stays in the history", { skip }, async (t) => {
+  const store = tempStore(t);
+  const dir = fakeAgent(t, `say({type:"system",subtype:"init",session_id:"${UUID}"});${ANSWER}`);
+  newChat();
+  await sendMessage(store, { text: "First", mode: "edit", agent: "claude" }).finished;
+  const items = watch(t);
+  await sendMessage(store, { text: "Second", mode: "edit", agent: "claude", fresh: true }).finished;
+  assert.deepEqual(items().map((i) => i.text), ["Second", "Hi."]);
+  const second = calls(dir)[1];
+  assert.ok(!second.args.includes("--resume"));
+  assert.doesNotMatch(second.input, /First/);
+  assert.deepEqual(listChats(store).map((c) => c.title).sort(), ["First", "Second"]);
+
+  // Refused before anything is put away.
+  const before = process.env.PATH;
+  process.env.PATH = "";
+  assert.throws(() => sendMessage(store, { text: "Third", mode: "edit", agent: "codex", fresh: true }), /not installed/);
+  process.env.PATH = before;
+  assert.deepEqual(items().map((i) => i.text), ["Second", "Hi."]);
+  newChat();
 });

@@ -66,16 +66,19 @@ Lock the style in `TASTE.md` (palette with roles, fonts and sizes, easing family
 sections, loudness). Keep `plan/design.html` in sync (swatches, type specimens) so the user can see it. The Studio
 shows it in a sandbox: relative images and scripts load, but `@font-face` files from the workspace do not, so embed
 brand fonts as `data:` URLs (or show the specimen as an image) when the exact face matters.
-Show the table in chat and wait for approval.
+With sound effects, also write `plan/sfx.md` (`references/sound.md`). Show the tables in chat and wait for approval.
 
 ### 4. Build
 1. `motionmind init <brand>/<campaign> v<N>-<slug> --engine hyperframes --resolution <portrait|landscape|square>`
    — creates the campaign memory (first time), the run folder, a pinned HyperFrames project and copies brand logos/fonts
    into `src/assets/brand/`.
+   Building on an earlier version? Copy its project instead of starting blank:
+   `motionmind import projects/<brand>/<campaign>/runs/<version>/src <brand>/<campaign> v<N+1>-<slug>`. The earlier
+   version stays as it is.
 2. Write one composition per scene in `src/compositions/` and the hosts + audio in `src/index.html`
    (`references/hyperframes.md`).
-3. Music: `motionmind music …` into `src/assets/audio/`; SFX: pick from `motionmind sfx list` and copy into
-   `src/assets/sfx/` (`references/sound.md`).
+3. Music: `motionmind music …` into `src/assets/audio/`; SFX: copy the sounds of `plan/sfx.md` into
+   `src/assets/sfx/`, place them by their peak and run `motionmind sfx check` (`references/sound.md`).
 4. After every change: `check`, then `snapshot` at the key beats and **look at the PNGs**. Fix overlaps, clipped text,
    empty frames, off-safe-area elements before moving on.
 

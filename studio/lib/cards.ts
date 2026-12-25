@@ -1,5 +1,6 @@
 import type { RunCard } from "@/components/RunsGallery";
 import { qaIssues } from "@/core/qa";
+import { stamp } from "@/core/store";
 import { aspectOf, mediaUrl, type Run } from "./hub";
 
 export function toCard(run: Run): RunCard {
@@ -11,6 +12,10 @@ export function toCard(run: Run): RunCard {
       : m?.width ? `${m.width}×${m.height} · ${m.fps}fps · ${m.duration_s}s` : aspectOf(run);
   return {
     key: run.dir,
+    runId: reg?.run_id ?? null,
+    pinned: run.pinned,
+    created: { ms: run.createdMs, label: stamp(new Date(run.createdMs)) },
+    changed: { ms: run.changedMs, label: stamp(new Date(run.changedMs)) },
     href: `/r/${run.brand}/${run.campaign}/${run.version}`,
     project: `${run.brand}/${run.campaign}`,
     version: run.version,

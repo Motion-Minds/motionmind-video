@@ -46,3 +46,34 @@ export function starterHref(kit: string, values: Record<string, string | undefin
   for (const [k, v] of Object.entries(values)) if (v?.trim()) q.set(k, v);
   return `/starter?${q}`;
 }
+
+/** What someone asks for in the agent window (`new`) or in the agent box on a page; the person only writes the rest. */
+export type Ask =
+  | { kind: "new" }
+  /** The next version of a campaign; `from` is null while it has no finished version. */
+  | { kind: "next"; campaign: string; next: number; from: string | null }
+  /** A version that exists but is still empty. */
+  | { kind: "build"; campaign: string; version: string };
+
+/** The message the agent box sends. It is shown in the chat as is, so it stays short; the workflow rules are in the skill. */
+export function askMessage(ask: Ask, text: string, format = ""): string {
+  const said = text.trim();
+  if (ask.kind === "new") return [said, format && `Format: ${format}`].filter(Boolean).join("\n\n");
+  if (ask.kind === "build") return [`Build ${ask.version} of ${ask.campaign}. Its HyperFrames project is already there, still empty.`, said].filter(Boolean).join("\n\n");
+  if (!ask.from) return [`Make v${ask.next} of ${ask.campaign}.`, said].filter(Boolean).join("\n\n");
+  const changes = said || "see the attached files";
+  return `Make v${ask.next} of ${ask.campaign}, starting from ${ask.from}. Leave ${ask.from} as it is, and keep everything I don't mention.\n\nWhat changes:${/\n|^- /.test(changes) ? "\n" : " "}${changes}`;
+}
+
+/** A chat message about a project picked from the list. The person's words come first: they become the title in the history. */
+export function projectMessage(project: { campaign: string; from: string | null }, text: string): string {
+  return [text.trim(), `Existing project: ${project.campaign} (${project.from ? `latest version ${project.from}` : "no finished version yet"})`].filter(Boolean).join("\n\n");
+}
+
+/** Suggestions for an empty chat: the ones about "this version" only where one is open. */
+export function chatStarters(pathname: string): string[] {
+  const page = pathname.split("/")[1];
+  if (page === "r") return ["Explain how this version was made", "Fix the open review comments on this version", "Make the next version of this one. What changes: "];
+  if (page === "c") return ["What was made in this campaign so far?", "Make the next version. What changes: "];
+  return ["What is in this workspace?", "Which versions still need work?"];
+}

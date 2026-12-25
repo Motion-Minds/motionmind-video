@@ -35,7 +35,7 @@ Load `assets/js/screen-kit.js` (copy from this skill's `assets/`), then in the s
   changes (crossfade 0.15–0.3 s) → ring on the result (≥ 1 s) → next.
 - One action per 1.5–2.5 s at most; leave the result on screen long enough to read.
 - Zoom 1.3–2.6×; zoom out before travelling to a far part of the page.
-- Click SFX exactly on `click(t)`; a soft whoosh on chapter changes.
+- Click SFX with its peak exactly on `click(t)`; a soft whoosh peaking on chapter changes.
 - Use a fake terminal/chat rendered in HTML only to show text that really exists (real prompt, real output); say so
   in `breakdown.md`.
 - Phone demos: put the capture in a phone frame (rounded mask + bezel), animate the phone in, then zoom into a card.

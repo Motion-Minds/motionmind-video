@@ -38,9 +38,9 @@ export function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (chatExposed()) return refuse("The chat is off on this Studio.", 403);
-  const body = (await req.json().catch(() => null)) as { action?: unknown; text?: unknown; mode?: unknown; agent?: unknown; page?: unknown; files?: unknown; id?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { action?: unknown; text?: unknown; mode?: unknown; agent?: unknown; page?: unknown; files?: unknown; fresh?: unknown; id?: unknown } | null;
   try {
-    if (body?.action === "send") void sendMessage(store, { text: body.text, mode: body.mode, agent: body.agent, page: body.page, files: body.files }).finished;
+    if (body?.action === "send") void sendMessage(store, { text: body.text, mode: body.mode, agent: body.agent, page: body.page, files: body.files, fresh: body.fresh }).finished;
     else if (body?.action === "stop") stopTurn();
     else if (body?.action === "new") newChat();
     else if (body?.action === "open") openChat(store, body.id);

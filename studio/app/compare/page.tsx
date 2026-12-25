@@ -1,6 +1,7 @@
 import { CompareView } from "@/components/CompareView";
 import { parseRegistered, suggestionsFor, type CompareRun } from "@/lib/compare";
 import { aspectOf, listRuns, mediaUrl } from "@/lib/hub";
+import { qaIssues } from "@/core/qa";
 import { stamp, versionNumber } from "@/core/store";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         Resolution: m?.width ? `${m.width}×${m.height} (${aspectOf(r)})` : "—",
         FPS: m?.fps != null ? String(m.fps) : "—",
         Duration: m?.duration_s != null ? `${m.duration_s} s` : "—",
-        LUFS: m?.integrated_lufs != null ? String(m.integrated_lufs) : "—",
+        LUFS: m?.integrated_lufs != null ? String(m.integrated_lufs) : m?.has_audio === false ? "no audio" : "—",
         "True peak": m?.true_peak_dbfs != null ? `${m.true_peak_dbfs} dBFS` : "—",
         "Size (MB)": m?.size_mb != null ? String(m.size_mb) : "—",
         // Only for AI-generated versions; the view fills in "—" when just one side has them.
@@ -46,6 +47,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         registeredLabel,
         stage: reg?.stage ?? "not logged",
         mp4Url: mediaUrl(r.mp4!),
+        title: reg?.title ?? r.version,
+        qaIssues: m ? qaIssues(m) : null,
         fps: m?.fps ?? null,
         fields,
       };
@@ -59,7 +62,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <div>
           <h1>Compare</h1>
           <p className="lead">
-            Play two versions side by side with synced play/seek; rows that differ are marked &ldquo;changed&rdquo;. Versions are listed by campaign,
+            Play two versions together, or one at a time from its own card; what differs is coloured in the table. Versions are listed by campaign,
             newest logged first; picking A suggests B from the same campaign.
           </p>
         </div>

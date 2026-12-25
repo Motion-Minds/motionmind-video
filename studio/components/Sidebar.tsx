@@ -3,7 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { AutologStatus } from "@/core/store";
-import { openAgent } from "./AgentPanel";
+import { AskButton } from "./AskButton";
+import { openAgent } from "./agent-client";
 import { AutologBadge } from "./AutologStatus";
 import { BrandMark } from "./BrandMark";
 import { startTour } from "./Tour";
@@ -69,12 +70,12 @@ export function Sidebar({ counts, runCategories, autolog }: SidebarProps) {
   const runCategory = pathname.startsWith("/r/") ? (runCategories[decodeURI(pathname)] ?? null) : null;
   const section: string | null =
     runCategory ??
-    (pathname === "/" || pathname.startsWith("/r/")
+    (pathname === "/" || pathname === "/trash" || pathname.startsWith("/r/")
       ? "all"
       : pathname.startsWith("/campaigns") || pathname.startsWith("/c/")
         ? "campaigns"
         : (CATEGORIES.find((c) => pathname.startsWith(c.href))?.id ??
-          ["compare", "docs", "new", "starter"].find((s) => pathname.startsWith(`/${s}`)) ??
+          ["compare", "docs", "starter"].find((s) => pathname.startsWith(`/${s}`)) ??
           null));
 
   const item = (id: string, href: string, label: string, count?: number) => (
@@ -98,9 +99,7 @@ export function Sidebar({ counts, runCategories, autolog }: SidebarProps) {
         </span>
       </Link>
 
-      <Link href="/new" data-tour="new" className={`btn primary side-cta ${section === "new" ? "active" : ""}`}>
-        + New version
-      </Link>
+      <AskButton data-tour="new" className="btn primary side-cta">+ New video</AskButton>
 
       <nav className="side-nav">
         <div className="side-group">

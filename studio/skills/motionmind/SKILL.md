@@ -50,7 +50,8 @@ motionmind promote <run_id> --stage production             # refused while QA fa
 motionmind review <brand>/<campaign> <version>              # reviewer verdict + comments with video times (open first)
 motionmind review <brand>/<campaign> <version> --resolve 3   # after the fix is in the new version; never --approve for the user
 motionmind music --out src/assets/audio/music.wav --duration 15 --bpm 120 --sections "0:tense,2:groove,5:outro"  # bars, not seconds
-motionmind sfx list [--query click]                         # licensed sound catalogue; copy what you use into the run
+motionmind sfx list [--query click]                         # licensed sound catalogue with peak and loudness; copy what you use into the run
+motionmind sfx check <brand>/<campaign> <version>           # plan/sfx.md against the version's clips: missing, late, too loud or quiet
 motionmind list [--json] · motionmind compare <a> <b> [--json]   # --json when you need exact values
 ```
 

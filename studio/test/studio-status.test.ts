@@ -5,7 +5,8 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { RenderCancelled } from "../core/hyperframes.ts";
 import { renderRun } from "../core/runs.ts";
-import { AUTOLOG_FILE, autologStatus, beatAutolog, clearAutolog, pidAlive, resolveUnnamedVersion, type Store } from "../core/store.ts";
+import { versionName } from "../core/naming.ts";
+import { AUTOLOG_FILE, autologStatus, beatAutolog, clearAutolog, pidAlive, nextVersionNumber, VERSION, type Store } from "../core/store.ts";
 import { tempDir, tempStore } from "./helpers.ts";
 
 const runsDir = (store: Store) => store.path("projects", "demo", "x", "runs");
@@ -13,25 +14,15 @@ const addRuns = (store: Store, ...versions: string[]) => {
   for (const v of versions) fs.mkdirSync(path.join(runsDir(store), v), { recursive: true });
 };
 
-test("a version without a name keeps its number while it is free", (t) => {
+test("a new version gets the campaign's next free number, whatever is typed as its name", (t) => {
   const store = tempStore(t);
-  assert.deepEqual(resolveUnnamedVersion(store, "demo/x", "v1"), { version: "v1", moved: false });
-  addRuns(store, "v1-first-cut");
-  assert.deepEqual(resolveUnnamedVersion(store, "demo/x", "v3"), { version: "v3", moved: false });
-});
-
-test("a version without a name moves to the next free number when its number is taken", (t) => {
-  const store = tempStore(t);
-  addRuns(store, "v1-first-cut");
-  assert.deepEqual(resolveUnnamedVersion(store, "demo/x", "v1"), { version: "v2", moved: true });
-  addRuns(store, "v2", "v5-late");
-  assert.deepEqual(resolveUnnamedVersion(store, "demo/x", "v2"), { version: "v6", moved: true });
-});
-
-test("a named version is never renumbered", (t) => {
-  const store = tempStore(t);
-  addRuns(store, "v1-first-cut");
-  assert.deepEqual(resolveUnnamedVersion(store, "demo/x", "v1-second-try"), { version: "v1-second-try", moved: false });
+  const named = (name: string) => versionName(nextVersionNumber(store, "demo/x"), name);
+  assert.equal(named(""), "v1");
+  addRuns(store, "v1-first-cut", "v5-late");
+  assert.equal(named("Summer promo!"), "v6-summer-promo");
+  assert.equal(named("v1-summer"), "v6-summer");
+  for (const nothing of ["", " ", "-", "v1", "v1-"]) assert.equal(named(nothing), "v6", nothing);
+  for (const name of ["Summer promo!", "--a--", "é", "v2v3"]) assert.match(named(name), VERSION);
 });
 
 test("autolog reads as running only while its process lives and beats", (t) => {

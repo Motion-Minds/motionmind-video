@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { withLock, writeAtomic } from "../core/store.ts";
 import { tempDir, tempStore } from "./helpers.ts";
 
@@ -58,6 +58,37 @@ test("a waiter that saw a dead PID does not remove the lock another waiter has j
   assert.deepEqual(removedWhileOtherHeld, []);
 });
 
+const eperm = () => Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
+
+function setPlatform(t: TestContext, platform: string) {
+  const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...original, value: platform });
+  t.after(() => Object.defineProperty(process, "platform", original));
+}
+
+/** The first `times` attempts to create `lock` fail as they do on Windows while another process deletes the file. */
+function refuseCreate(t: TestContext, lock: string, platform: string, times: number) {
+  setPlatform(t, platform);
+  const real = fs.writeFileSync;
+  t.mock.method(fs, "writeFileSync", function (this: unknown, ...args: Parameters<typeof fs.writeFileSync>) {
+    if (args[0] === lock && times-- > 0) throw eperm();
+    return real.apply(fs, args);
+  });
+}
+
+test("on Windows, withLock waits for a lock file that is being deleted", (t) => {
+  const lock = path.join(tempDir(t), ".registry.lock");
+  refuseCreate(t, lock, "win32", 2);
+  assert.equal(withLock(lock, () => 42), 42);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test("elsewhere, EPERM is a real permission problem and is thrown at once", (t) => {
+  const lock = path.join(tempDir(t), ".registry.lock");
+  refuseCreate(t, lock, "linux", 1);
+  assert.throws(() => withLock(lock, () => 42), { code: "EPERM" });
+});
+
 test("concurrent processes never lose a registry update", async (t) => {
   const store = tempStore(t);
   const dir = tempDir(t);
@@ -69,6 +100,29 @@ for (let i = 0; i < 100; i++) s.updateRegistry((r) => { r.runs.push({ run_id: pr
   const codes = await Promise.all(kids.map((k) => new Promise<number | null>((resolve) => { k.stderr.resume(); k.on("exit", resolve); })));
   assert.deepEqual(codes, [0, 0, 0, 0]);
   assert.equal(store.readRegistry().runs.length, 400);
+});
+
+test("on Windows, writeAtomic waits while another process reads the file", (t) => {
+  setPlatform(t, "win32");
+  const f = path.join(tempDir(t), "x.json");
+  const real = fs.renameSync;
+  let refusals = 2;
+  t.mock.method(fs, "renameSync", (from: string, to: string) => {
+    if (refusals-- > 0) throw eperm();
+    real(from, to);
+  });
+  writeAtomic(f, "{}\n");
+  assert.equal(fs.readFileSync(f, "utf8"), "{}\n");
+});
+
+test("a write that cannot replace the file throws and removes its temp file", (t) => {
+  setPlatform(t, "linux");
+  const dir = tempDir(t);
+  t.mock.method(fs, "renameSync", () => {
+    throw eperm();
+  });
+  assert.throws(() => writeAtomic(path.join(dir, "x.json"), "{}\n"), { code: "EPERM" });
+  assert.deepEqual(fs.readdirSync(dir), []);
 });
 
 test("writeAtomic leaves no temp file", (t) => {

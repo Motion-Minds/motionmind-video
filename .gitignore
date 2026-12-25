@@ -17,6 +17,7 @@ motionmind.store.json
 registry.json
 .registry.lock
 .autolog.json
+.trash/
 *.tmp
 projects/*
 !projects/.gitkeep

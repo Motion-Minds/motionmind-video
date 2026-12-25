@@ -4,8 +4,10 @@ import path from "node:path";
 import { EDIT_LOCK, readLock, type EditLock } from "@/core/hyperframes";
 import { readReviewAt, type Review } from "@/core/review";
 import { findTracked, isImageDeliverable } from "@/core/runs";
-import { packageDir, Store, type RegistryRun, type Stage, type TrackedProject } from "@/core/store";
+import { nextVersionNumber, packageDir, Store, type RegistryRun, type Stage, type TrackedProject } from "@/core/store";
+import { pinned } from "@/core/tidy";
 import { CATEGORIES, type Category } from "./categories";
+import { madeAt } from "./gallery";
 
 export const store = new Store();
 /** Store root: where projects/, shared/, registry.json and optional docs live. */
@@ -32,6 +34,11 @@ export interface Run {
   files: string[];
   registry: RegistryRun | null;
   modified: string;
+  /** Kept at the top of the galleries (`setPinned`). */
+  pinned: boolean;
+  /** When the version was made and when its folder or video last changed, ms since epoch. */
+  createdMs: number;
+  changedMs: number;
   /** HyperFrames CLI version pinned in src/package.json when src/ is a HyperFrames project; null for other runs. */
   hyperframes: string | null;
   /** Open HyperFrames Studio session (runs/<v>/.editing.json written by `motionmind edit`); null when closed or stale. */
@@ -71,10 +78,15 @@ export function resolveServable(rel: string): string | null {
   return abs.startsWith(ROOT + path.sep) ? abs : null;
 }
 
+/** When a file in the store last changed, ms since epoch; 0 when it is not there (any more). */
+function changedAt(rel: string): number {
+  const abs = resolveServable(rel);
+  return (abs && fs.statSync(/* turbopackIgnore: true */ abs, { throwIfNoEntry: false })?.mtimeMs) || 0;
+}
+
 /** Changes with the file: after a new render an open page would otherwise keep playing the old video. */
 export function mediaUrl(rel: string): string {
-  const abs = resolveServable(rel);
-  const changed = abs ? fs.statSync(/* turbopackIgnore: true */ abs, { throwIfNoEntry: false })?.mtimeMs : undefined;
+  const changed = changedAt(rel);
   return `/media/${rel.split("/").map(encodeURIComponent).join("/")}${changed ? `?v=${Math.round(changed)}` : ""}`;
 }
 
@@ -87,7 +99,7 @@ export const readRegistry = (): RegistryRun[] => store.readRegistry().runs;
 
 const existing = (rel: string | null | undefined) => (rel && resolveServable(rel) && isFile(resolveServable(rel)!) ? rel : null);
 
-function buildRun(brand: string, campaign: string, version: string, registry: RegistryRun[]): Run {
+function buildRun(brand: string, campaign: string, version: string, registry: RegistryRun[], pins: Set<string>): Run {
   const dir = `projects/${brand}/${campaign}/runs/${version}`;
   const abs = path.join(ROOT, dir);
   const files = fs.readdirSync(abs).filter(visible).sort();
@@ -102,6 +114,7 @@ function buildRun(brand: string, campaign: string, version: string, registry: Re
   const images = files
     .filter((n) => isImageDeliverable(n) && isFile(path.join(abs, n)))
     .map((n) => `${dir}/${n}`);
+  const stat = fs.statSync(abs);
   return {
     brand,
     campaign,
@@ -116,7 +129,11 @@ function buildRun(brand: string, campaign: string, version: string, registry: Re
     images,
     files: files.map((n) => (isDir(path.join(abs, n)) ? `${n}/` : n)),
     registry: reg,
-    modified: fs.statSync(abs).mtime.toISOString(),
+    modified: stat.mtime.toISOString(),
+    pinned: pins.has(dir),
+    createdMs: madeAt(reg?.created_at ?? null, stat.birthtimeMs, stat.mtimeMs),
+    // Rendering again replaces the video without touching the folder's own date.
+    changedMs: Math.max(stat.mtimeMs, mp4 ? changedAt(mp4) : 0),
     hyperframes: hyperframesVersion(abs),
     editing: readLock(path.join(abs, EDIT_LOCK)),
     review: readReviewAt(abs),
@@ -135,10 +152,10 @@ function versionNumber(version: string): number {
   return m ? Number(m[1]) : 0;
 }
 
-function buildCampaign(brand: string, campaign: string, registry: RegistryRun[]): Campaign {
+function buildCampaign(brand: string, campaign: string, registry: RegistryRun[], pins = pinned(store)): Campaign {
   const dir = `projects/${brand}/${campaign}`;
   const versions = listDirs(path.join(ROOT, dir, "runs"));
-  const runs = versions.map((v) => buildRun(brand, campaign, v, registry)).sort((a, b) => versionNumber(b.version) - versionNumber(a.version));
+  const runs = versions.map((v) => buildRun(brand, campaign, v, registry, pins)).sort((a, b) => versionNumber(b.version) - versionNumber(a.version));
   const log = readText(`${dir}/LOG.md`);
   return {
     brand,
@@ -148,7 +165,7 @@ function buildCampaign(brand: string, campaign: string, registry: RegistryRun[])
     taste: readText(`${dir}/TASTE.md`),
     logTail: log ? log.trimEnd().split("\n").filter((l) => l.trim() && !l.startsWith("#")).slice(-12) : [],
     runs,
-    nextVersion: Math.max(0, ...versions.map(versionNumber)) + 1,
+    nextVersion: nextVersionNumber(store, `${brand}/${campaign}`),
     planDesign: existing(`${dir}/plan/design.html`),
     tracked: findTracked(store, `${brand}/${campaign}`),
     editing: readLock(path.join(ROOT, dir, EDIT_LOCK)),
@@ -158,11 +175,12 @@ function buildCampaign(brand: string, campaign: string, registry: RegistryRun[])
 /** Campaign folders plus tracked campaigns that have not logged a render yet. */
 export function listCampaigns(): Campaign[] {
   const registry = readRegistry();
+  const pins = pinned(store);
   const names = new Set(listDirs(path.join(ROOT, "projects")).flatMap((brand) => listDirs(path.join(ROOT, "projects", brand)).map((c) => `${brand}/${c}`)));
   for (const t of store.readConfig().tracked) names.add(t.campaign);
   return [...names].sort().map((name) => {
     const [brand, campaign] = name.split("/");
-    return buildCampaign(brand, campaign, registry);
+    return buildCampaign(brand, campaign, registry, pins);
   });
 }
 
@@ -175,7 +193,7 @@ export function getCampaign(brand: string, campaign: string): Campaign | null {
 export function getRun(brand: string, campaign: string, version: string): Run | null {
   const rel = `projects/${brand}/${campaign}/runs/${version}`;
   const abs = resolveServable(rel);
-  return abs && isDir(abs) ? buildRun(brand, campaign, version, readRegistry()) : null;
+  return abs && isDir(abs) ? buildRun(brand, campaign, version, readRegistry(), pinned(store)) : null;
 }
 
 export const listRuns = () => listCampaigns().flatMap((c) => c.runs);

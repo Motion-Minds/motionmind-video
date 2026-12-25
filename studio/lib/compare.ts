@@ -14,10 +14,33 @@ export interface CompareRun {
   registeredLabel: string;
   stage: string;
   mp4Url: string;
+  title?: string;
+  /** Loudness QA violations of a logged video; null when there is nothing measured. */
+  qaIssues?: string[] | null;
   /** Logged frame rate; the frame-step shortcuts fall back to 30 when it is unknown. */
   fps?: number | null;
   fields: Record<string, string>;
 }
+
+/** Whether a field was recorded; "—" stands for one that was not. */
+export const known = (v: string | undefined): v is string => Boolean(v) && v !== "—";
+
+/** What a card says about its version: the main facts, without the ones nobody recorded. The table below has every field. */
+export function cardDetails(fields: Record<string, string>): [string, string][] {
+  const join = (...parts: (string | false)[]) => parts.filter(Boolean).join(" · ");
+  const { Resolution, FPS, LUFS, "True peak": peak, "Size (MB)": size } = fields;
+  const list: [string, string | undefined][] = [
+    ["Format", join(known(Resolution) && Resolution, known(FPS) && `${FPS} fps`)],
+    ["Duration", fields.Duration],
+    ["Loudness", known(LUFS) ? (LUFS === "no audio" ? LUFS : join(`${LUFS} LUFS`, known(peak) && `TP ${peak}`)) : undefined],
+    ["Size", known(size) ? `${size} MB` : undefined],
+    ...["Concept", "Hook", "CTA", "Model", "Cost", "Logged"].map((k): [string, string | undefined] => [k, fields[k]]),
+  ];
+  return list.filter((f): f is [string, string] => known(f[1]));
+}
+
+/** Where "Play both" starts: at the shared position, or from the start when that is the end of the longest video. */
+export const startAt = (time: number, durations: number[]): number => (time >= Math.max(0, ...durations) - 0.05 ? 0 : time);
 
 /** Registry stamps are local "YYYY-MM-DD HH:mm"; folder times are ISO. Both become ms since epoch (0 if unreadable). */
 export function parseRegistered(value: string): number {

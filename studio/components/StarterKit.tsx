@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { copyText } from "@/lib/clipboard";
-import { openAgent } from "./AgentPanel";
+import { openAgent } from "./agent-client";
 import type { StarterKit } from "@/lib/hub";
 import { fillTemplate, FORMAT_OPTIONS } from "@/lib/prompts";
 
@@ -74,12 +74,23 @@ export function StarterKitBuilder({ kits, brands, campaigns, initial = {} }: { k
         <div className="form-row">
           <label className="field">
             Brand
-            <select value={brand} onChange={(e) => (set("brand", e.target.value), set("campaign", ""), set("run", ""), set("version", ""))}>
-              <option value="">— select —</option>
-              {brands.map((b) => (
-                <option key={b}>{b}</option>
-              ))}
-            </select>
+            {existingOnly ? (
+              <select value={brand} onChange={(e) => (set("brand", e.target.value), set("campaign", ""), set("run", ""), set("version", ""))}>
+                <option value="">— select —</option>
+                {brands.map((b) => (
+                  <option key={b}>{b}</option>
+                ))}
+              </select>
+            ) : (
+              <>
+                <input value={brand} list="brands-starter" onChange={(e) => set("brand", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} placeholder="my-cafe" />
+                <datalist id="brands-starter">
+                  {brands.map((b) => (
+                    <option key={b} value={b} />
+                  ))}
+                </datalist>
+              </>
+            )}
           </label>
           <label className="field">
             Campaign {existingOnly ? "(existing)" : "(new: lowercase-with-hyphens)"}

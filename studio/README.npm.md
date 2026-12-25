@@ -45,14 +45,14 @@ motionmind doctor              # checks Node, ffmpeg, Chrome, HyperFrames, skill
 motionmind ui                  # Studio at http://127.0.0.1:4310
 ```
 
-Then click **Chat with agent** in the Studio, or start your agent in the same folder, and ask:
+The Studio's home page lists anything `doctor` finds missing. Then write what you want in the box there, or start your agent in the same folder, and ask:
 
 ```text
 Use the motionmind skill. A 15-second 9:16 promo for my coffee shop "Kopi Senja",
 CTA kopisenja.id, music + SFX, no voice-over.
 ```
 
-The agent stops at each gate for your decision; finished versions appear in the Studio.
+The agent stops at each gate for your decision (in the Studio you answer with a button); finished versions appear in the Studio.
 
 `setup` also runs `npx hyperframes skills`, which installs the official HyperFrames skills into your agents' global
 skill folders in your home directory. Skip it with `motionmind setup my-studio --no-hyperframes-skill`.
@@ -76,7 +76,7 @@ motionmind log ./clip.mp4 --campaign acme/launch-15s --model veo-3 --prompt-file
 | `ui` · `watch` | Studio (loopback only, sandboxed workspace files) and autolog of tracked projects |
 | `init` · `import` · `edit` · `render` | author, edit (HyperFrames Studio) and render versions; production/archived versions are frozen (`render --force` overrides) |
 | `log` · `track` · `promote` · `list` · `compare` | record, stage and compare versions; new versions start as `staging`, production requires −14 ±0.5 LUFS and true peak ≤ −1 dBFS (`--force` overrides); `--campaign` narrows a bare version; `list` and `compare` take `--json` |
-| `music` · `sfx` | deterministic music bed, CC0 starter SFX pack |
+| `music` · `sfx` | deterministic music bed, CC0 starter SFX pack, SFX plan check |
 
 `motionmind help` lists every option.
 

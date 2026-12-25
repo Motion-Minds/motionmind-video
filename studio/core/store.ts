@@ -4,6 +4,7 @@
 //   <store>/registry.json          logged runs (params, metrics, artifacts, stage)
 //   <store>/projects/<brand>/<campaign>/{TASTE.md,PROGRESS.md,LOG.md,plan/,runs/<version>/}
 //   <store>/shared/brands/<brand>/ optional brand kits
+//   <store>/.trash/                versions deleted in the Studio (core/tidy.ts)
 //
 // Resolution: MOTIONMIND_STORE env → nearest ancestor of the working directory with motionmind.store.json → ~/.motionmind.
 import fs from "node:fs";
@@ -91,6 +92,10 @@ export interface TrackedProject {
 export interface StoreConfig {
   schema: number;
   tracked: TrackedProject[];
+  /** Run folders (store-relative) shown first in the galleries. */
+  pinned?: string[];
+  /** SHA-256 of tracked renders whose version was deleted: autolog leaves them alone. */
+  deleted_renders?: string[];
 }
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -218,19 +223,15 @@ export function parseCampaign(value: string): { brand: string; name: string; cam
 
 export const versionNumber = (version: string) => Number(/^v(\d+)/.exec(version)?.[1] ?? 0);
 
-export function nextVersionNumber(store: Store, campaign: string): number {
-  return Math.max(0, ...listDirs(path.join(store.campaignDir(campaign), "runs")).map(versionNumber)) + 1;
-}
+export const TRASH = ".trash";
+/** Folder of a deleted version in the trash. Campaigns never contain an underscore, so the parts can be read back. */
+export const trashName = (campaign: string, version: string) => [Date.now(), ...campaign.split("/"), version].join("__");
 
-/**
- * A version given without a name ("v1"): it keeps its number while no run of the campaign uses that number yet,
- * otherwise it moves to the next free one (v1 taken by v1-first-cut → v2). A named version is returned unchanged.
- */
-export function resolveUnnamedVersion(store: Store, campaign: string, version: string): { version: string; moved: boolean } {
-  const n = /^v(\d+)$/.exec(version)?.[1];
-  if (!n) return { version, moved: false };
-  const taken = listDirs(path.join(store.campaignDir(campaign), "runs")).some((d) => versionNumber(d) === Number(n));
-  return taken ? { version: `v${nextVersionNumber(store, campaign)}`, moved: true } : { version, moved: false };
+/** A number in the trash is not given out again: its version may come back. */
+export function nextVersionNumber(store: Store, campaign: string): number {
+  const mark = `__${campaign.replace("/", "__")}__`;
+  const deleted = listDirs(store.path(TRASH)).filter((n) => n.includes(mark)).map((n) => n.slice(n.indexOf(mark) + mark.length));
+  return Math.max(0, ...[...listDirs(path.join(store.campaignDir(campaign), "runs")), ...deleted].map(versionNumber)) + 1;
 }
 
 /** Heartbeat of a running autolog loop (`motionmind ui` / `motionmind watch`), so the Studio can say whether renders get logged. */
@@ -280,19 +281,40 @@ export function autologStatus(store: Store, now = Date.now()): AutologStatus {
 
 export const defaultRunId =(campaign: string, version: string) => `${campaign.replace("/", "-")}-${version.split("-")[0]}`;
 
+/**
+ * Windows refuses to open a file that another process is deleting, and to replace one that another process has open
+ * (EPERM, sometimes EACCES or EBUSY). Both pass in a moment, but a real permission problem looks the same there, so
+ * callers must stop retrying at some point.
+ */
+const busyOnWindows = (err: unknown) =>
+  process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes((err as NodeJS.ErrnoException).code ?? "");
+
+const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
 /** Write via a temp file and rename, so readers never see a half-written file. */
 export function writeAtomic(file: string, text: string) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
+  const deadline = Date.now() + 2_000;
+  for (;;) {
+    try {
+      return fs.renameSync(tmp, file);
+    } catch (err) {
+      if (!busyOnWindows(err) || Date.now() > deadline) {
+        fs.rmSync(tmp, { force: true });
+        throw err;
+      }
+      sleep(5);
+    }
+  }
 }
 
-/** PID written in a lock file; null when the file is gone (its holder released it). */
+/** PID written in a lock file; null when the file is gone or going (its holder released it). */
 function lockOwner(lockFile: string): number | null {
   try {
     return Number(fs.readFileSync(lockFile, "utf8"));
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if ((err as NodeJS.ErrnoException).code === "ENOENT" || busyOnWindows(err)) return null;
     throw err;
   }
 }
@@ -306,6 +328,7 @@ function removeStaleLock(lockFile: string, deadOwner: number): boolean {
   try {
     fs.writeFileSync(guard, String(process.pid), { flag: "wx" });
   } catch (err) {
+    if (busyOnWindows(err)) return false; // another waiter has just finished: the caller waits and looks again
     if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
     // Another waiter is removing it; clear the guard only if that waiter died mid-way.
     const holder = lockOwner(guard);
@@ -327,12 +350,15 @@ export function withLock<T>(lockFile: string, fn: () => T): T {
       fs.writeFileSync(lockFile, String(process.pid), { flag: "wx" });
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-      const owner = lockOwner(lockFile);
-      if (owner === null) continue; // released between our attempt and the read: try again at once
+      const releasing = busyOnWindows(err);
+      if (!releasing && (err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      const late = Date.now() > deadline;
+      if (releasing && late) throw err; // never became free: a real permission problem
+      const owner = releasing ? null : lockOwner(lockFile);
+      if (!releasing && owner === null && !late) continue; // released between our attempt and the read: try again at once
       if (owner && !pidAlive(owner) && removeStaleLock(lockFile, owner)) continue;
-      if (Date.now() > deadline) throw new UserError(`Registry is locked by PID ${owner} (${lockFile}).`);
-      else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      if (late) throw new UserError(`Registry is locked by PID ${owner ?? "unknown"} (${lockFile}).`);
+      sleep(50);
     }
   }
   try {

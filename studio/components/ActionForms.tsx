@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { editRun, importRun, initRun, logImageRun, logRun, promoteRun, renderRun, trackProject, untrackProject, type ActionState } from "@/app/actions";
 import { flashing } from "./Flash";
+import { versionName } from "@/core/naming";
 import { QA_LUFS, QA_LUFS_TOLERANCE, QA_TRUE_PEAK_MAX } from "@/core/qa";
 import type { EditLock, Stage } from "@/lib/hub";
 
@@ -43,20 +44,23 @@ export function Result({ state, linkLabel = "Open new version →" }: { state: A
 }
 
 /** Same rule as the server (and the Starter Kit): lowercase, spaces become hyphens, anything else is dropped while typing. */
+const slug = (value: string) => value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
 function slugify(e: React.ChangeEvent<HTMLInputElement>) {
   const el = e.currentTarget;
-  const clean = el.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+  const clean = slug(el.value);
   if (clean !== el.value) el.value = clean;
 }
 
 const SLUG_TITLE = "Lowercase letters, digits and hyphens, e.g. promo-15s";
-const VERSION_TITLE = "v + a number, optionally followed by a short name, e.g. v1 or v1-first-cut";
 
-function SlugField(props: { name: string; label: string; list: string; defaultValue?: string; placeholder: string }) {
+/** With `value` and `onValue` the form keeps the text itself, so an error does not clear it. */
+function SlugField(props: { name: string; label: string; list: string; defaultValue?: string; value?: string; onValue?: (value: string) => void; placeholder: string }) {
+  const { value, onValue } = props;
+  const own = onValue ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onValue(slug(e.target.value)) } : { defaultValue: props.defaultValue, onChange: slugify };
   return (
     <label className="field">
       {props.label}
-      <input name={props.name} list={props.list} defaultValue={props.defaultValue} placeholder={props.placeholder} required onChange={slugify} pattern="[a-z0-9][a-z0-9\-]*" title={SLUG_TITLE} />
+      <input name={props.name} list={props.list} placeholder={props.placeholder} required pattern="[a-z0-9][a-z0-9\-]*" title={SLUG_TITLE} {...own} />
     </label>
   );
 }
@@ -75,26 +79,58 @@ function Submit({ pending, label, pendingLabel, cli }: { pending: boolean; label
   );
 }
 
-function RunFields(props: { brands: string[]; campaigns: string[]; brand: string; campaign: string; version: string; idSuffix: string }) {
+/** Campaigns that exist, as `<brand>/<campaign>`, with the number their next version gets. */
+export type NextVersions = Record<string, number>;
+
+interface NewVersionProps {
+  brands: string[];
+  campaigns: string[];
+  brand?: string;
+  campaign?: string;
+  next: NextVersions;
+}
+
+/** Where a new version goes. People name it; the number is added for them, so two versions never share one. */
+function RunFields({ idSuffix, ...props }: NewVersionProps & { idSuffix: string }) {
+  const [brand, setBrand] = useState(props.brand ?? "");
+  const [campaign, setCampaign] = useState(props.campaign ?? "");
+  const [name, setName] = useState("");
+  const number = props.next[`${brand}/${campaign}`];
   return (
     <>
       <div className="form-row">
-        <SlugField name="brand" label="Brand" list={`brands-${props.idSuffix}`} defaultValue={props.brand} placeholder="demo" />
-        <SlugField name="campaign" label="Campaign" list={`campaigns-${props.idSuffix}`} defaultValue={props.campaign} placeholder="ai-agent-reel-15s" />
+        <SlugField name="brand" label="Brand" list={`brands-${idSuffix}`} value={brand} onValue={setBrand} placeholder="my-cafe" />
+        <SlugField name="campaign" label="Campaign" list={`campaigns-${idSuffix}`} value={campaign} onValue={setCampaign} placeholder="opening-promo" />
         <label className="field">
-          Version
-          {/* A trailing hyphen is allowed here: the pre-filled "v1-" is stripped to "v1" on submit if no name is typed. */}
-          <input name="version" defaultValue={props.version} placeholder="v1-first-cut" required onChange={slugify} pattern="v[0-9]+(-[a-z0-9\-]*)?" title={VERSION_TITLE} />
+          Version name (optional)
+          <input name="name" value={name} onChange={(e) => setName(slug(e.target.value))} placeholder="first-cut" />
         </label>
       </div>
-      <p className="field-hint">
-        Lowercase letters, digits and hyphens. Give the version a short name after the number, e.g. <code>v1-first-cut</code>. Left without a name it
-        becomes <code>v1</code>, or the next free number if v1 already exists.
+      <p className="field-hint" aria-live="polite">
+        {brand && campaign ? (
+          <>
+            {number ? "Next version of" : "First version of a new campaign,"}{" "}
+            <b>
+              {brand}/{campaign}
+            </b>
+            : <code>{versionName(number ?? 1, name)}</code>
+          </>
+        ) : (
+          "A campaign holds all versions of one video. The version number is added for you."
+        )}
       </p>
-      <datalist id={`brands-${props.idSuffix}`}>{props.brands.map((b) => <option key={b} value={b} />)}</datalist>
-      <datalist id={`campaigns-${props.idSuffix}`}>{props.campaigns.map((c) => <option key={c} value={c} />)}</datalist>
+      <datalist id={`brands-${idSuffix}`}>{props.brands.map((b) => <option key={b} value={b} />)}</datalist>
+      <datalist id={`campaigns-${idSuffix}`}>{props.campaigns.map((c) => <option key={c} value={c} />)}</datalist>
     </>
   );
+}
+
+/** Goes to the version a form just made: that page is where the work continues. */
+function useOpenResult(state: ActionState) {
+  const router = useRouter();
+  useEffect(() => {
+    if (state?.ok && state.href) router.push(state.href);
+  }, [state, router]);
 }
 
 function RunTarget({ brand, campaign, version }: { brand: string; campaign: string; version: string }) {
@@ -127,7 +163,7 @@ export function EditForm(props: { brand: string; campaign: string; version: stri
             </button>
           </>
         ) : (
-          <button className="btn primary" name="op" value="start" disabled={pending}>
+          <button className="btn" name="op" value="start" disabled={pending}>
             {pending ? "Opening…" : "Edit in HyperFrames"}
           </button>
         )}
@@ -219,16 +255,18 @@ export function RenderForm(props: { brand: string; campaign: string; version: st
   );
 }
 
-export function ImportForm(props: { brands: string[]; campaigns: string[]; brand?: string; campaign?: string }) {
+export function ImportForm(props: NewVersionProps) {
   const [state, action, pending] = useActionState(importRun, null);
+  const [source, setSource] = useState("");
+  useOpenResult(state);
   return (
     <form action={action} className="form">
       <label className="field">
         HyperFrames project folder (contains index.html)
-        <input name="source" placeholder="~/Movies/HyperFrames/my-video" required />
+        <input name="source" value={source} onChange={(e) => setSource(e.target.value)} placeholder="~/Movies/HyperFrames/my-video" required />
       </label>
-      <RunFields brands={props.brands} campaigns={props.campaigns} brand={props.brand ?? ""} campaign={props.campaign ?? ""} version="v1-" idSuffix="import" />
-      <Submit pending={pending} label="Import as a new version" pendingLabel="Importing…" cli="motionmind import" />
+      <RunFields {...props} idSuffix="import" />
+      <Submit pending={pending} label="Copy it in" pendingLabel="Copying…" cli="motionmind import" />
       <Result state={state} />
     </form>
   );
@@ -516,21 +554,22 @@ export function LogImagesForm(props: { brand: string; campaign: string; version:
   );
 }
 
-export function InitForm(props: { brands: string[]; campaigns: string[]; brand: string; campaign: string; version: string }) {
+export function InitForm({ resolution: initial = "portrait", ...props }: NewVersionProps & { resolution?: string }) {
   const [state, action, pending] = useActionState(initRun, null);
+  const [resolution, setResolution] = useState(initial);
+  useOpenResult(state);
   return (
     <form action={action} className="form">
       <RunFields {...props} idSuffix="init" />
       <label className="field" style={{ maxWidth: 320 }}>
         Format
-        <select name="resolution" defaultValue="portrait">
+        <select name="resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
           <option value="portrait">Portrait 9:16 (1080×1920)</option>
           <option value="landscape">Landscape 16:9 (1920×1080)</option>
           <option value="square">Square 1:1 (1080×1080)</option>
         </select>
       </label>
-      <p className="muted small">A HyperFrames project (HTML + GSAP), visually editable in HyperFrames Studio. Brand logo &amp; fonts are copied to src/assets/brand/.</p>
-      <Submit pending={pending} label="Create version" pendingLabel="Creating…" cli="motionmind init" />
+      <Submit pending={pending} label="Create empty project" pendingLabel="Creating…" cli="motionmind init" />
       <Result state={state} />
     </form>
   );

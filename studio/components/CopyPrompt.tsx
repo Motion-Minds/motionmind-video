@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AgentPrompt } from "@/lib/agent-prompts";
 import { copyText } from "@/lib/clipboard";
-import { openAgent } from "./AgentPanel";
+import { openAgent } from "./agent-client";
 
 /** "Copied ✓" for a moment; on failure the preview opens with the text selected, so ⌘C / Ctrl+C still works. */
 function useCopy(text: string) {

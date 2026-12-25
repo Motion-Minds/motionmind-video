@@ -28,9 +28,9 @@ export function KpiTiles({ kpis }: { kpis: Kpi[] }) {
             <div className="kpi-lbl">{k.label}</div>
           </>
         );
-        const on = k.stage ? filter.stage === k.stage && !filter.campaign : k.all ? !filter.stage && !filter.campaign : false;
-        // Counts cover every campaign, so a stage tile also clears the campaign filter: the list then matches the number.
-        const to = k.href ?? (k.stage ? `${pathname}${filterQuery(params, { stage: on ? null : k.stage, campaign: null })}` : k.all ? `${pathname}${filterQuery(params, { stage: null, campaign: null })}` : null);
+        const on = k.stage ? filter.stage === k.stage && !filter.campaign && !filter.q : k.all ? !filter.stage && !filter.campaign && !filter.q : false;
+        // Counts cover every campaign, so a stage tile also clears the campaign and search: the list then matches the number.
+        const to = k.href ?? (k.stage ? `${pathname}${filterQuery(params, { stage: on ? null : k.stage, campaign: null, q: null })}` : k.all ? `${pathname}${filterQuery(params, { stage: null, campaign: null, q: null })}` : null);
         if (!to) return <div key={k.label} className="kpi">{body}</div>;
         return (
           <Link key={k.label} href={to} replace={!k.href} scroll={!!k.href} className={`kpi kpi-link ${on ? "on" : ""}`} aria-current={on ? "true" : undefined} title={k.href ? `Open ${k.label}` : on ? "Show all again" : `Show only: ${k.label}`}>
