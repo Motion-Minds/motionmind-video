@@ -1,31 +1,26 @@
-import { RunsOverview } from "@/components/RunsOverview";
-import { Term } from "@/components/Term";
-import { listCampaigns } from "@/lib/hub";
+import { AskField } from "@/components/AskButton";
+import { Ready } from "@/components/Ready";
+import { RunsGallery } from "@/components/RunsGallery";
+import { galleryCards } from "@/lib/cards";
+import { listTrash } from "@/core/tidy";
+import { listRuns, store } from "@/lib/hub";
 
 export const dynamic = "force-dynamic";
 
-export default function AllRunsPage() {
-  const campaigns = listCampaigns();
-  const runs = campaigns.flatMap((c) => c.runs);
-  const videos = runs.filter((r) => r.kind === "video");
+/** Home: the way to your agent on top, everything made so far below it. */
+export default function HomePage() {
   return (
-    <RunsOverview
-      title="All versions"
-      lead={
-        <>
-          Every video and image version across your campaigns. Filter by campaign or <Term k="staging">stage</Term>; open a version to review it,
-          compare it or change its stage.
-        </>
-      }
-      kpis={[
-        { label: "Video", value: videos.length, href: "/video" },
-        { label: "Images", value: runs.filter((r) => r.kind === "image").length, href: "/images" },
-        { label: "Production", value: runs.filter((r) => r.registry?.stage === "production").length, stage: "production" },
-        { label: "Not logged", value: runs.filter((r) => r.kind !== "empty" && !r.registry).length, stage: "unlogged" },
-        { label: "No output yet", value: runs.filter((r) => r.kind === "empty").length, stage: "empty" },
-        { label: "Campaigns", value: campaigns.length, href: "/campaigns" },
-      ]}
-      runs={runs}
-    />
+    <>
+      <section className="ask-hero" data-tour="ask">
+        <h1>What do you want to make?</h1>
+        <AskField />
+      </section>
+      <Ready />
+
+      <section className="section">
+        <h2>All versions</h2>
+        <RunsGallery runs={galleryCards(listRuns())} overview trash={listTrash(store).length} showAgent />
+      </section>
+    </>
   );
 }

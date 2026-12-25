@@ -6,7 +6,7 @@ import { Tour } from "@/components/Tour";
 import type { Category } from "@/lib/categories";
 import { chatExposed, installedAgents } from "@/core/agent";
 import { autologStatus } from "@/core/store";
-import { chatRunning } from "@/lib/agent-chat";
+import { chatRunning, chatWaiting } from "@/lib/agent-chat";
 import { listCampaigns, store } from "@/lib/hub";
 import { pickExample, tourSteps } from "@/lib/tour";
 import "./globals.css";
@@ -44,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             autolog={{ ...autologStatus(store), tracked }}
           />
           <main>{children}</main>
-          <AgentPanel agents={installedAgents()} exposed={chatExposed()} running={chatRunning()} />
+          <AgentPanel agents={installedAgents()} exposed={chatExposed()} active={chatRunning() || chatWaiting()} />
           <FlashToast />
           <Tour steps={tour} />
         </div>

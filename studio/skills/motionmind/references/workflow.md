@@ -72,6 +72,9 @@ Show the table in chat and wait for approval.
 1. `motionmind init <brand>/<campaign> v<N>-<slug> --engine hyperframes --resolution <portrait|landscape|square>`
    — creates the campaign memory (first time), the run folder, a pinned HyperFrames project and copies brand logos/fonts
    into `src/assets/brand/`.
+   Building on an earlier version? Copy its project instead of starting blank:
+   `motionmind import projects/<brand>/<campaign>/runs/<version>/src <brand>/<campaign> v<N+1>-<slug>`. The earlier
+   version stays as it is.
 2. Write one composition per scene in `src/compositions/` and the hosts + audio in `src/index.html`
    (`references/hyperframes.md`).
 3. Music: `motionmind music …` into `src/assets/audio/`; SFX: pick from `motionmind sfx list` and copy into

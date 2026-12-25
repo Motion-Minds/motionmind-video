@@ -1,5 +1,6 @@
 import { galleryCards } from "@/lib/cards";
-import type { Run } from "@/lib/hub";
+import { listTrash } from "@/core/tidy";
+import { store, type Run } from "@/lib/hub";
 import { KpiTiles, type Kpi } from "./KpiTiles";
 import { RunsGallery } from "./RunsGallery";
 
@@ -14,7 +15,7 @@ export function RunsOverview({ title, lead, kpis, runs }: { title: string; lead:
         </div>
       </div>
       <KpiTiles kpis={kpis} />
-      <RunsGallery runs={galleryCards(runs)} hideEmpty />
+      <RunsGallery runs={galleryCards(runs)} overview trash={listTrash(store).length} />
     </>
   );
 }

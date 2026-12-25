@@ -70,6 +70,8 @@ The user-facing word for a run is **version**; `run` remains in code, paths and 
   aspect ratio; promoting archives the previous one.
 - Production and archived videos are frozen: re-rendering needs `--force`, and a forced production render that fails QA
   drops back to staging.
+- Deleting (`core/tidy.ts`) moves a version to `.trash/` in the store and is only offered by the Studio's buttons. Do not add a CLI
+  command for it: the agent chat may run every `motionmind` command.
 - State-changing operations append a line to the campaign's `LOG.md`.
 
 ### Studio specifics
@@ -82,6 +84,18 @@ The user-facing word for a run is **version**; `run` remains in code, paths and 
   messages render through `renderChat`, which never loads images. Saved chats (`core/chats.ts`) are files an agent can write,
   so check what is read back: the session id becomes a command-line argument. Attachments
   (`core/uploads.ts`) arrive in parts below 10 MB, because `proxy.ts` makes Next buffer a body and silently cut off the rest.
+- The Studio is agent-first: the popup (`screen` "ask" of the agent window) and `components/AgentBox.tsx` (campaign,
+  version) send a message as a new conversation (`fresh`); the rest is discussed in the agent window. What it sends is built by `askMessage` in `lib/prompts.ts` and shown in
+  the chat as is. The window (`components/AgentPanel.tsx`) is one `<dialog>` in the layout: a modal popup, or beside the page where
+  there is a video to watch (`besidePage`); closed while the agent works, it leaves a small button. It is the only part connected to
+  the server; the rest talks to it through `components/agent-client.ts`.
+- The list of projects (`ProjectPicker` in `components/ProjectPicker.tsx`, data from `/api/projects`) is a modal `<dialog>` inside the
+  agent window: it must be gone before the window closes, or the page stays blocked.
+- What the chat shows besides the text comes from `lib/answers.ts`: the last line `[[reply|reply]]` that the brief in `core/agent.ts`
+  asks for becomes buttons, and links to versions become cards (`components/AnswerVersions.tsx`, `/api/versions`). An answer can
+  repeat untrusted text, so a button sends exactly what it says and nothing in an answer runs by itself.
+- The checks in `core/checks.ts` (`computerChecks`, `renderChecks`) serve both `motionmind doctor` and the home page's list of what to
+  set up (`components/Ready.tsx`, words in `lib/ready.ts`). `/api/ready` runs them, so it must never return account details.
 - Cancelling a render is a route handler because Next runs server actions one at a time. Active renders live on
   `globalThis` (`lib/renders.ts`) because actions and routes can load separate copies of a module.
 - Next.js 16 differs from older versions; `studio/AGENTS.md` says to read `node_modules/next/dist/docs/` before writing
@@ -96,7 +110,7 @@ The user-facing word for a run is **version**; `run` remains in code, paths and 
 - Tests run without a bundler, so a `lib/` module can be tested only if its runtime imports avoid `@/`
   (see `lib/prompts.ts`).
 - Client components may import runtime values only from `core/` modules without Node imports (`qa.ts`, `timecode.ts`,
-  `host.ts`, `attachments.ts`); from the others, import types only.
+  `host.ts`, `attachments.ts`, `naming.ts`, `sign-in.ts`); from the others, import types only.
 
 ### Tests
 

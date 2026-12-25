@@ -4,6 +4,7 @@
 //   <store>/registry.json          logged runs (params, metrics, artifacts, stage)
 //   <store>/projects/<brand>/<campaign>/{TASTE.md,PROGRESS.md,LOG.md,plan/,runs/<version>/}
 //   <store>/shared/brands/<brand>/ optional brand kits
+//   <store>/.trash/                versions deleted in the Studio (core/tidy.ts)
 //
 // Resolution: MOTIONMIND_STORE env → nearest ancestor of the working directory with motionmind.store.json → ~/.motionmind.
 import fs from "node:fs";
@@ -91,6 +92,10 @@ export interface TrackedProject {
 export interface StoreConfig {
   schema: number;
   tracked: TrackedProject[];
+  /** Run folders (store-relative) shown first in the galleries. */
+  pinned?: string[];
+  /** SHA-256 of tracked renders whose version was deleted: autolog leaves them alone. */
+  deleted_renders?: string[];
 }
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -218,19 +223,15 @@ export function parseCampaign(value: string): { brand: string; name: string; cam
 
 export const versionNumber = (version: string) => Number(/^v(\d+)/.exec(version)?.[1] ?? 0);
 
-export function nextVersionNumber(store: Store, campaign: string): number {
-  return Math.max(0, ...listDirs(path.join(store.campaignDir(campaign), "runs")).map(versionNumber)) + 1;
-}
+export const TRASH = ".trash";
+/** Folder of a deleted version in the trash. Campaigns never contain an underscore, so the parts can be read back. */
+export const trashName = (campaign: string, version: string) => [Date.now(), ...campaign.split("/"), version].join("__");
 
-/**
- * A version given without a name ("v1"): it keeps its number while no run of the campaign uses that number yet,
- * otherwise it moves to the next free one (v1 taken by v1-first-cut → v2). A named version is returned unchanged.
- */
-export function resolveUnnamedVersion(store: Store, campaign: string, version: string): { version: string; moved: boolean } {
-  const n = /^v(\d+)$/.exec(version)?.[1];
-  if (!n) return { version, moved: false };
-  const taken = listDirs(path.join(store.campaignDir(campaign), "runs")).some((d) => versionNumber(d) === Number(n));
-  return taken ? { version: `v${nextVersionNumber(store, campaign)}`, moved: true } : { version, moved: false };
+/** A number in the trash is not given out again: its version may come back. */
+export function nextVersionNumber(store: Store, campaign: string): number {
+  const mark = `__${campaign.replace("/", "__")}__`;
+  const deleted = listDirs(store.path(TRASH)).filter((n) => n.includes(mark)).map((n) => n.slice(n.indexOf(mark) + mark.length));
+  return Math.max(0, ...[...listDirs(path.join(store.campaignDir(campaign), "runs")), ...deleted].map(versionNumber)) + 1;
 }
 
 /** Heartbeat of a running autolog loop (`motionmind ui` / `motionmind watch`), so the Studio can say whether renders get logged. */

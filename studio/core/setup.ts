@@ -1,12 +1,10 @@
-// Workspace bootstrap for CLI-first use: `motionmind setup`, `motionmind skill install`, `motionmind doctor`.
+// Workspace bootstrap for CLI-first use: `motionmind setup`, `motionmind skill install`.
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { SKILL } from "./checks.ts";
 import * as hf from "./hyperframes.ts";
-import { onPath, run } from "./media.ts";
 import { isDir, isFile, packageDir, Store, UserError, STORE_MARKER } from "./store.ts";
 
-const SKILL = "motionmind";
 /** Written into an installed skill copy so later installs know they may replace it. */
 const STAMP = ".motionmind-skill.json";
 
@@ -111,62 +109,4 @@ export async function setupWorkspace(opts: SetupOptions): Promise<string[]> {
     "  claude   (or codex, etc.)    # then: \"Use the motionmind skill. I want a 15-second promo video for …\"",
   );
   return lines;
-}
-
-interface Check {
-  name: string;
-  ok: boolean;
-  detail: string;
-  required: boolean;
-}
-
-/** First output line of a version command, or null when it cannot run. */
-async function firstLine(res: Promise<{ stdout: string | Buffer; stderr: string | Buffer }>): Promise<string | null> {
-  try {
-    const { stdout, stderr } = await res;
-    return `${stdout}${stderr}`.trim().split("\n")[0] ?? "";
-  } catch {
-    return null;
-  }
-}
-
-const VERSION_CHECK = { timeout: 120_000, env: hf.env() };
-
-export async function doctor(cwd = process.cwd()): Promise<{ lines: string[]; ok: boolean }> {
-  const store = new Store();
-  const checks: Check[] = [];
-  const nodeMajor = Number(process.versions.node.split(".")[0]);
-  checks.push({ name: "Node.js ≥ 22", ok: nodeMajor >= 22, detail: process.version, required: true });
-  for (const bin of ["ffmpeg", "ffprobe"]) {
-    const v = await firstLine(run(bin, ["-version"], VERSION_CHECK));
-    checks.push({ name: bin, ok: v !== null, detail: v ?? "not found on PATH (brew install ffmpeg / apt install ffmpeg / winget install ffmpeg)", required: true });
-  }
-  const hfVersion = await firstLine(hf.runNpx(["-y", `hyperframes@${hf.HF_VERSION}`, "--version"], VERSION_CHECK));
-  checks.push({ name: `HyperFrames ${hf.HF_VERSION}`, ok: hfVersion !== null, detail: hfVersion ?? "npx could not fetch hyperframes (check network/npm)", required: true });
-  if (hfVersion !== null) {
-    // HyperFrames' own doctor also lists optional extras (local TTS/music models, Docker) and a newer-version notice
-    // (the pin is deliberate); only the render path matters here.
-    const res = await hf.npx(cwd, ["doctor"], 180_000);
-    const failing = res.output.split("\n").filter((l) => /✗/.test(l) && !/optional|Docker|✗\s*Version\b.*available/i.test(l)).map((l) => l.replace(/\s+/g, " ").trim());
-    const chrome = /✓ Chrome/.test(res.output);
-    // Chrome Headless Shell has no Linux ARM64 build; HyperFrames then needs a system Chromium.
-    const noChrome = process.platform === "linux" && process.arch === "arm64"
-      ? "Chrome not found → Linux ARM64: install Chromium (apt install chromium) and export HYPERFRAMES_BROWSER_PATH=$(command -v chromium)"
-      : "Chrome not installed → npx hyperframes browser";
-    checks.push({ name: "Render (Chrome, ffmpeg via HyperFrames)", ok: chrome && !failing.length, detail: [...failing, ...(chrome ? [] : [noChrome])].join(" · ") || "ok", required: true });
-  }
-  checks.push({
-    name: "Workspace",
-    ok: isFile(store.path(STORE_MARKER)),
-    detail: isFile(store.path(STORE_MARKER)) ? store.root : `no ${STORE_MARKER} here or above → motionmind setup <folder>`,
-    required: false,
-  });
-  const skillHere = isFile(store.path(".agents", "skills", SKILL, "SKILL.md"));
-  const skillHome = isFile(path.join(os.homedir(), ".agents", "skills", SKILL, "SKILL.md")) || isFile(path.join(os.homedir(), ".claude", "skills", SKILL, "SKILL.md"));
-  checks.push({ name: "motionmind skill", ok: skillHere || skillHome, detail: skillHere ? "workspace" : skillHome ? "global (~)" : "not installed → motionmind skill install", required: false });
-  const agents = ["claude", "codex", "gemini", "opencode"].filter(onPath);
-  checks.push({ name: "AI agent CLI", ok: agents.length > 0, detail: agents.length ? agents.join(", ") : "no claude/codex/gemini/opencode on PATH", required: false });
-
-  const lines = checks.map((c) => `${c.ok ? "✓" : c.required ? "✗" : "!"} ${c.name.padEnd(34)} ${c.detail}`);
-  return { lines, ok: checks.every((c) => c.ok || !c.required) };
 }

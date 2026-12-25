@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased
+
+- **The Studio opens with your agent.** The home page asks what you want to make. Click the field (or press ⌘K / Ctrl K on any
+  page) and a popup opens: write it in your own words, attach files, and the agent makes it. The popup becomes the conversation;
+  **Minimise** it to look around, and a small button in the corner shows how long the agent has been working and when it has
+  answered. Everything made so far is below, with a card while the agent works. Brand, campaign and version number are the
+  agent's job unless you name them.
+- **Answer the agent with one click.** When the agent stops for a decision (which concept, whether the storyboard is right), its
+  answer ends with buttons for the replies it expects, in your language; **Something else…** lets you write your own. A closed
+  window then shows **Waiting for your answer** in the corner until you reply.
+- **See the video in the conversation.** Under an answer about a finished version there is a card with the video, **Watch** and
+  **Ask for changes**.
+- **See whether your agent is connected.** A dot next to the agent’s name, in the popup and in the chat, shows whether it is
+  signed in. If the chosen one is not, the command to sign in is right there and the notice goes away when you come back
+  from the terminal. It is also checked when an answer fails. `motionmind doctor` lists each agent.
+- **The home page says what is missing.** On a computer that cannot make a video yet, it lists what to set up (ffmpeg, HyperFrames
+  and its browser, an agent, signing in, the skill), each with the command to copy or where to download it. The list updates when
+  you come back from the terminal and is gone once everything is there. `motionmind doctor` runs the same checks, and now also
+  tells you when your agent is signed out.
+- **Go on with a project you already have.** The agent window starts with your last projects as pictures, next to **New video**;
+  the full list, with a search, is one click further. Pick one and write what should happen: the agent is told which project and
+  version you mean. During a conversation the folder button does the same.
+- **A calmer agent window.** The popup and an empty chat are now the same: the projects and one box to write in, only as high as
+  that. A dot shows whether the agent is signed in. Beside a version it suggests questions about that version.
+- **Pin, archive and delete from the card.** Every card has three buttons. **Pin** keeps a version at the top in every order;
+  **Archive** changes the stage of a logged version and moves it to the end of the list; **Delete** asks first and moves the version
+  to the **Trash**, linked under the galleries, where you can restore it or delete it for good. Archiving a staging version and
+  deleting have an **Undo**. A production version has to be archived before it can be deleted. Deleting is only possible in the Studio, so the
+  agent in the chat has no command for it.
+- **Sort your versions.** All versions, Video and Images can be sorted by stage (as before), newest, oldest, recently changed or
+  name. The Studio remembers the order, and the cards show the date they are sorted by. "Created" is the earliest date known, so
+  versions logged long after they were made are not all listed under the day they were logged.
+- **Compare: play each version on its own.** Each card has its own Play button and position, with its own sound; **Play both** still
+  runs them in step, from the moment you were looking at, and stays in reach while you scroll. Each card also shows the title, stage,
+  QA and main details of its version, and a link to it. When A is the shorter one, B now plays on to its end.
+  In the table, what differs is coloured instead of labelled "changed".
+- On a version and on Compare the conversation opens beside the page, so the video stays visible.
+- **The same box on a version and a campaign.** Write what should change and press **Make v4**: the agent starts from the version
+  you are looking at and leaves it as it is. Open review notes can be added with one click, and an empty version asks what it
+  should be. Without an agent on the computer, the box copies the prompt instead.
+- Each box starts a new chat; the one before is behind the clock button.
+- **+ New version** in the sidebar is now **+ New video** and opens the popup, also on phones, where it was off screen. Tracking a
+  folder, copying a project in and starting empty are links in the list of projects.
+- Versions made in the Studio always get the campaign's next free number; you only type an optional name. Before, typing
+  `v1-summer` next to `v1-first-cut` made a second v1. After creating or copying a project, its version page opens.
+- **Finding a version in a full workspace.** The row of campaign buttons, which grew with every campaign, is now one list grouped by
+  brand (a whole brand can be chosen too), next to a search field and the stages with their counts. The number tiles on the home
+  page are gone; the same numbers are in the filters and the sidebar.
+- Starter kit: a brand can be typed for a new video, so the prompt also works in a new workspace.
+
 ## 0.5.0
 
 Chat with your agent in the Studio, a guided tour, and a record of how AI-generated clips were made. 0.4.0 was tagged but

@@ -676,7 +676,7 @@ export async function scanTracked(store: Store, skip = new Set<string>()): Promi
         continue;
       }
       const hash = await sha256(file);
-      if (runs.some((r) => r.project === t.campaign && r.hashes?.mp4_sha256 === hash)) {
+      if (runs.some((r) => r.project === t.campaign && r.hashes?.mp4_sha256 === hash) || (hash && store.readConfig().deleted_renders?.includes(hash))) {
         skip.add(key);
         continue;
       }

@@ -12,8 +12,9 @@ import { isLoopback } from "../core/host.ts";
 import * as runs from "../core/runs.ts";
 import * as review from "../core/review.ts";
 import { musicBed } from "../core/music.ts";
+import { doctor } from "../core/checks.ts";
 import * as sfx from "../core/sfx.ts";
-import { doctor, installSkill, packageVersion, setupWorkspace } from "../core/setup.ts";
+import { installSkill, packageVersion, setupWorkspace } from "../core/setup.ts";
 import { beatAutolog, clearAutolog, expandHome, isDir, isFile, parseCampaign, STAGES, Store, UserError, type Stage } from "../core/store.ts";
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");

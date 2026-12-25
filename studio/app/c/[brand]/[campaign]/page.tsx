@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AskAgent } from "@/components/AskAgent";
 import { EditForm, RenderForm, TrackForm, UntrackForm } from "@/components/ActionForms";
 import { AutologNotice } from "@/components/AutologStatus";
 import { CopyPromptButton } from "@/components/CopyPrompt";
@@ -19,6 +20,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
   const { brand, campaign } = await params;
   const c = getCampaign(brand, campaign);
   if (!c) notFound();
+  const latest = c.runs.find((r) => r.kind !== "empty") ?? null;
 
   return (
     <>
@@ -42,15 +44,16 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
             </a>
           )}
           {(() => {
-            const latest = c.runs.find((r) => r.kind !== "empty");
             const p = campaignPrompt({ brand, campaign, nextVersion: c.nextVersion, aspect: latest ? (aspectOf(latest) ?? null) : null });
             return p && <CopyPromptButton prompt={p} />;
           })()}
-          <Link className="btn primary" href={`/new?brand=${brand}&campaign=${campaign}&version=v${c.nextVersion}-`}>
-            + v{c.nextVersion}
-          </Link>
         </div>
       </div>
+
+      <section className="panel" style={{ marginBottom: 18 }}>
+        <h2>What should v{c.nextVersion} be?</h2>
+        <AskAgent ask={{ kind: "next", campaign: `${brand}/${campaign}`, next: c.nextVersion, from: latest?.version ?? null }} ways={{ brand, campaign }} />
+      </section>
 
       <div className="grid two">
         <section className="panel">

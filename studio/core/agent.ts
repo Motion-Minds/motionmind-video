@@ -7,6 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { HF_VERSION } from "./hyperframes.ts";
+import { run } from "./media.ts";
+import type { SignIn } from "./sign-in.ts";
 import { isFile, UserError, type Store } from "./store.ts";
 
 export const AGENT_MODES = ["edit", "read"] as const;
@@ -34,7 +36,9 @@ const BRIEF_START = `You are answering in the chat panel of MotionMind Studio, a
 The user may not be a developer and does not see command output, so say in plain words what you did and what to look at.
 Write everything, short progress notes included, in the user's language, and keep it short. They already have the Studio open, so do not tell them to start it. For video work use the motionmind skill, if it is installed.
 What is recorded about each version (stage, checks, and the model, prompt, seed and cost of AI clips) is in registry.json; change it only with motionmind commands (motionmind --help).
+When they ask for a new video without naming a brand or campaign, do not ask for one: reuse what fits in the workspace or pick short lowercase names yourself, and say which. A new version takes the campaign's next free number.
 Whenever you name a version in an answer, above all one you just made, write it as a link the panel can open: [v2-new-hook](/r/<brand>/<campaign>/<version>).
+When you stop because the user has to decide (which concept, whether the storyboard or the draft is right), end that answer with one last line of 1 to 4 short replies in the user's language, your suggestion first: [[Looks good, make it|Show me another idea]]. The panel shows them as buttons and sends the pressed one back as the user's message. Leave the line out when you are not waiting for anything.
 When something is refused, do not look for a way around it: say what was needed and that it can be done from a terminal.`;
 
 const CLAUDE_BRIEF = `${BRIEF_START}
@@ -46,7 +50,7 @@ Your commands run in a sandbox that can change files in this workspace only and 
 HyperFrames cannot run in it, but the user may have allowed \`motionmind\` and \`npx hyperframes@<pinned version>\` to run outside it.
 So try those, each as one plain command per call: with ;, |, redirects or $variables added they stay in the sandbox.
 If one fails on the network or the sandbox, do not retry:
-ask the user to create the version with **New version** in the Studio's sidebar, or to press **Render** on the version's page, and carry on after that.`;
+ask the user to create the version with [Start empty](/new?mode=create), or to press **Render** on the version's page, and carry on after that.`;
 
 /** Arguments for one Claude Code turn; the message goes in on stdin, so its length and quoting do not matter. */
 export function claudeArgs(o: { mode: AgentMode; session?: string | null }): string[] {
@@ -100,6 +104,20 @@ export const chatExposed = () => (process.env.MOTIONMIND_ALLOWED_HOSTS ?? "").sp
 /** Agents installed on this computer. */
 export const installedAgents = (): { id: AgentId; label: string }[] =>
   AGENT_IDS.filter((id) => findProgram(AGENTS[id].program)).map((id) => ({ id, label: AGENTS[id].label }));
+
+/** Ask the agent's own CLI whether somebody is signed in. */
+export async function signInState(id: AgentId): Promise<SignIn> {
+  const program = findProgram(AGENTS[id].program);
+  if (!program) return "unknown";
+  const args = id === "claude" ? ["auth", "status"] : ["login", "status"];
+  // Both exit with an error when signed out. The answer can hold the account's email address, so it goes no further than here.
+  const output = await run(program, args, { timeout: 15_000 }).then(
+    (r) => `${r.stdout}${r.stderr}`,
+    (e) => `${e.stdout ?? ""}${e.stderr ?? ""}`,
+  );
+  const [signedOut, signedIn] = id === "claude" ? [/"loggedIn":\s*false/, /"loggedIn":\s*true/] : [/not logged in/i, /^logged in/im];
+  return signedOut.test(output) ? "out" : signedIn.test(output) ? "in" : "unknown";
+}
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});

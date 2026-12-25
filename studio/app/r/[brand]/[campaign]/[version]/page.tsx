@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AskAgent } from "@/components/AskAgent";
 import { EditForm, LogForm, LogImagesForm, PromoteForm, RenderForm } from "@/components/ActionForms";
 import { Markdown } from "@/components/Markdown";
 import { CopyPrompt } from "@/components/CopyPrompt";
@@ -11,6 +12,7 @@ import { GLOSSARY } from "@/lib/glossary";
 import { qaIssues } from "@/core/qa";
 import { CATEGORIES } from "@/lib/categories";
 import { versionPrompts } from "@/lib/agent-prompts";
+import { reviewNotes, type Ask } from "@/lib/prompts";
 import { aspectOf, getCampaign, getRun, mediaUrl, readText } from "@/lib/hub";
 import { renderKey, renderStartedAt } from "@/lib/renders";
 
@@ -53,7 +55,12 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
       ]
     : [];
   const qa = reg && run.mp4 ? qaIssues(reg.metrics) : [];
-  const prompts = run.kind === "empty" ? [] : versionPrompts({ brand, campaign, version, aspect: aspect ?? null, review: run.review, nextVersion: getCampaign(brand, campaign)?.nextVersion ?? 1 });
+  const next = getCampaign(brand, campaign)?.nextVersion ?? 1;
+  const prompts = run.kind === "empty" ? [] : versionPrompts({ brand, campaign, version, aspect: aspect ?? null, review: run.review, nextVersion: next });
+  const notes = reviewNotes(run.review);
+  // An empty version can only be built when it has a project; one with output is where the next version starts.
+  const project = `${brand}/${campaign}`;
+  const ask: Ask | null = run.kind !== "empty" ? { kind: "next", campaign: project, next, from: version } : run.hyperframes ? { kind: "build", campaign: project, version } : null;
 
   return (
     <>
@@ -98,12 +105,28 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
               ))}
             </div>
           ) : (
-            <div className="empty">No output in this run yet.</div>
+            <div className="empty">Nothing has been made in this version yet.</div>
           )}
           {run.kind !== "empty" && <ReviewPanel brand={brand} campaign={campaign} version={version} review={run.review} videoId={run.mp4 ? "run-video" : null} fps={m?.fps ?? null} />}
         </div>
 
         <div>
+          {ask && (
+            <section className="panel" data-tour="next-step">
+              <h2>{ask.kind === "build" ? "What should this video be?" : "What should change?"}</h2>
+              <AskAgent ask={ask} notes={notes ? { count: notes.split("\n").length, text: notes } : null} />
+              {prompts.length > 0 && (
+                <details className="how ask-more">
+                  <summary className="small">Prompts for another agent</summary>
+                  <div className="prompt-list">
+                    {prompts.map((p) => (
+                      <CopyPrompt key={p.id} prompt={p} />
+                    ))}
+                  </div>
+                </details>
+              )}
+            </section>
+          )}
           {run.hyperframes && (
             <section className="panel">
               <h2>HyperFrames {run.hyperframes}</h2>
@@ -125,20 +148,6 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
                   runningSince={renderStartedAt(renderKey(brand, campaign, version))}
                   estimateS={m?.duration_s ?? null}
                 />
-              </div>
-            </section>
-          )}
-          {prompts.length > 0 && (
-            <section className="panel" data-tour="next-step">
-              <h2>Next step with your agent</h2>
-              <p className="muted small" style={{ marginBottom: 14 }}>
-                Use a prompt in the chat here, or copy it into Claude Code, Codex, … opened in this workspace. It follows the starter kits, so the
-                workflow rules are already in it.
-              </p>
-              <div className="prompt-list">
-                {prompts.map((p, i) => (
-                  <CopyPrompt key={p.id} prompt={p} primary={i === 0} />
-                ))}
               </div>
             </section>
           )}

@@ -26,8 +26,8 @@ studio to chat with it, review what it made and keep the version you like. Like 
 
 ## Chat with your agent, right in the Studio
 
-No terminal needed: open **Chat with agent**, drop in a picture, say what you want, and the new version appears next to
-the old one.
+No terminal needed: the Studio opens with a box that asks what you want to make. Write it, drop in a picture, and the new
+version appears next to the old one.
 
 <img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-chat.gif" alt="In MotionMind Studio an iced coffee picture is dropped on the chat panel; Claude Code builds, checks, renders and logs a new version, which is then opened and played" width="100%">
 <sub>A real conversation with Claude Code, with the waiting time sped up. The panel uses the Claude Code or Codex already
@@ -109,8 +109,7 @@ motionmind ui                     # Studio at http://127.0.0.1:4310 — keep it 
 
 Then brief your agent, in whichever way you like:
 
-**In the Studio.** Click **Chat with agent** in the sidebar and write what you want (needs Claude Code or Codex, signed in
-once). First time here? **Take the tour** shows you around.
+**In the Studio.** Write what you want in the box on the home page (needs Claude Code or Codex, signed in once). Anything still missing on your computer is listed there, with the command to install it. First time here? **Take the tour** shows you around.
 
 **In a terminal.** Open a second one in the same folder:
 
@@ -120,7 +119,8 @@ $ claude            # or codex, gemini, opencode …
   message "great coffee, friendly prices", CTA kopisenja.id, music + SFX, no voice-over.
 ```
 
-Expect a few rounds of conversation, not a one-shot: the agent stops at each gate and waits for you.
+Expect a few rounds of conversation, not a one-shot: the agent stops at each gate and waits for you. In the Studio its answer then ends with
+buttons for the replies it expects, and a finished version shows up in the conversation as a video.
 
 ## Step by step
 
@@ -227,25 +227,35 @@ Revise acme/launch-15s v2: the CTA is too small and the second scene is rushed. 
 
 ### Chat with your agent in the Studio
 
-**Chat with agent** in the sidebar talks to the [Claude Code](https://code.claude.com/docs/en/setup) or
+Click **What do you want to make?** on the home page, press ⌘K (Ctrl K) or use **+ New video** on any page, and write your
+request in the popup. To go on with something you made before, pick its picture above the box first. It talks to the [Claude Code](https://code.claude.com/docs/en/setup) or
 [Codex](https://developers.openai.com/codex/cli) installed on your computer, with its own sign-in. It knows which version you
 have open, shows each step while it works, and can be stopped at any time.
+
+The popup then shows the conversation, where you answer and follow up. **Minimise** it to look around: a small button in the
+corner shows how long the agent has been working, and tells you when it has answered. On a version and on Compare the
+conversation opens beside the page instead, so you can keep watching.
+
+A version page has its own box: write what should change, press **Make v2**, and the agent makes the next version from the one
+you are looking at. Every request starts a new chat; earlier ones are behind the clock button. The full list of
+projects in the popup, and the links on a campaign, are the ways to bring your own project: track a folder, copy it in, or start
+empty.
 
 <table>
 <tr>
 <td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-chat.jpg" alt="Codex answers in the chat which review comments are still open on the version beside it"><br><b>Ask about what is on screen</b><br><sub>Here Codex reads the review comments that are still open on the version you are looking at. <b>Read only</b> looks and answers without changing anything.</sub></td>
-<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-history.jpg" alt="Chat history with earlier conversations, each with its agent and time"><br><b>Pick up an earlier chat</b><br><sub>Chats are saved in the workspace (<code>.chats/</code>, kept out of git). Reopen, continue or delete them under <b>History</b>.</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-history.jpg" alt="Chat history with earlier conversations, each with its agent and time"><br><b>Pick up an earlier chat</b><br><sub>Chats are saved in the workspace (<code>.chats/</code>, kept out of git). Reopen, continue or delete them behind the clock button.</sub></td>
 </tr>
 </table>
 
-**Attachments.** Paste images, video or audio into the message, drop them on the panel, or press **Attach** (up to 2 GB per
-file). They go to `shared/uploads/`, and the agent copies what it uses into the version's project. Agents cannot watch a
+**Attachments.** Paste images, video or audio into the message, drop them on the box, or press the paperclip (up to 2 GB
+per file). They go to `shared/uploads/`, and the agent copies what it uses into the version's project. Agents cannot watch a
 video or hear audio; for a video of up to 5 minutes they get a picture of its frames. Deleting a chat leaves its attachments
 there.
 
 **What it may do**
 
-| | Can make changes | Read only |
+| | Can edit | Read only |
 |---|---|---|
 | **Claude Code** | Changes files in the workspace and runs `motionmind`, `ffprobe` and `npx hyperframes`. Anything else is refused unless your own Claude Code rules allow it. | Looks at files and answers |
 | **Codex** | Changes files in the workspace, in its sandbox and without internet access. HyperFrames cannot run there, so create and render versions with the Studio's buttons, or allow Codex to do it (below). | Looks at files and answers |
@@ -272,7 +282,7 @@ Using another agent? Every prompt in the Studio can be copied into it.
 
 ### Take the tour
 
-**Take the tour** in the sidebar walks through adding a version, briefing an agent, review, stages and Compare on your own
+**Take the tour** in the sidebar walks through asking for a video, briefing an agent, review, stages and Compare on your own
 versions, in about a minute. Switch between English and Indonesian on its card.
 
 <img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-tour.jpg" alt="The guided tour highlights the review panel of a version, with a card that explains it" width="100%">
@@ -281,11 +291,11 @@ versions, in about a minute. Switch between English and Indonesian on its card.
 
 <table>
 <tr>
-<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-runs.jpg" alt="All versions with stage, resolution and loudness"><br><b>All versions</b><br><sub>Every version with stage, resolution, loudness and engine, filtered by campaign or stage (the filter is kept in the URL; KPI tiles filter too).</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-runs.jpg" alt="All versions with stage, resolution and loudness"><br><b>All versions</b><br><sub>Below the box on the home page: every version with stage, resolution, loudness and engine, with search and filters by brand, campaign and stage (kept in the URL).</sub></td>
 <td width="50%"><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-compare.jpg" alt="Two versions side by side"><br><b>Compare</b><br><sub>Two versions played in sync, with a table of what changed: parameters, loudness, size. Pick A and B is suggested (its previous version); versions are listed by campaign, newest logged first.</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-run.jpg" alt="One version with player and details"><br><b>Version page</b><br><sub>Player with 4:5 safe-area overlay, contact sheet, breakdown, parameters, stage, Edit in HyperFrames, Render, <b>Next step with your agent</b> (use in the chat or copy a prompt that revises this version from its open review notes, or starts the next version), and a Review panel: comments at a video time (click to jump), resolve, Approve / Request changes, keyboard shortcuts.</sub></td>
+<td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-run.jpg" alt="One version with player and details"><br><b>Version page</b><br><sub>Player with 4:5 safe-area overlay, contact sheet, breakdown, parameters, stage, Edit in HyperFrames, Render, <b>What should change?</b> (your agent makes the next version from it; prompts for another agent can be copied), and a Review panel: comments at a video time (click to jump), resolve, Approve / Request changes, keyboard shortcuts.</sub></td>
 <td><img src="https://raw.githubusercontent.com/Motion-Minds/motionmind-video/main/docs/gallery/studio-docs.jpg" alt="Skill documentation inside the Studio"><br><b>Docs</b><br><sub>The skill and its references, readable by you exactly as the agent reads them. Plus a Starter kit that turns a brief into a prompt.</sub></td>
 </tr>
 </table>
@@ -405,7 +415,7 @@ one-liner and the Claude Code plugin route.
 | Your own sound library | optional — a folder with one sub-folder per category, `MOTIONMIND_SFX=<folder>` |
 | Nicer Studio fonts | optional — Satoshi and Geist files in `shared/ui-fonts/` (system fonts otherwise) |
 
-`motionmind doctor` checks all of this and says what is missing.
+`motionmind doctor` checks what rendering and the agent need and says what is missing; the Studio's home page shows the same.
 
 ## Commands
 

@@ -9,11 +9,11 @@ const video = { href: "/r/demo/x/v2-b", dir: "projects/demo/x/runs/v2-b", video:
 const targets = (ctx: Parameters<typeof tourSteps>[0]) => tourSteps(ctx).map((s) => s.target ?? null);
 
 test("an empty workspace gets only the steps that have something to show", () => {
-  assert.deepEqual(targets({ example: null, videos: 0, tracked: 0 }), [null, "new", "starter", "agent", "versions", "tour"]);
+  assert.deepEqual(targets({ example: null, videos: 0, tracked: 0 }), [null, "ask", "new", "starter", "agent", "versions", "tour"]);
 });
 
 test("a full workspace gets every step; Compare needs two videos and Stage a logged version", () => {
-  assert.deepEqual(targets({ example: video, videos: 2, tracked: 1 }), [null, "new", "starter", "agent", "versions", "review", "next-step", "stage", "compare", "autolog", "tour"]);
+  assert.deepEqual(targets({ example: video, videos: 2, tracked: 1 }), [null, "ask", "new", "starter", "agent", "versions", "review", "next-step", "stage", "compare", "autolog", "tour"]);
   assert.equal(targets({ example: video, videos: 1, tracked: 0 }).includes("compare"), false);
   assert.equal(targets({ example: { ...video, logged: false }, videos: 2, tracked: 0 }).includes("stage"), false);
 });

@@ -78,24 +78,32 @@ export function tourSteps({ example, videos, tracked }: TourContext): TourStep[]
     },
     {
       text: {
-        en: { title: "Add a version", body: "Three ways in: track a folder you already export to, start a new HyperFrames project, or copy in an existing one." },
-        id: { title: "Tambah versi", body: "Ada tiga cara: lacak folder tempat kamu biasa mengekspor video, mulai proyek HyperFrames baru, atau salin proyek yang sudah ada." },
+        en: { title: "Say what you want", body: "Click here and describe the video in your own words; attach pictures or clips if you have them. Your agent makes it, and asks you when there is something to decide." },
+        id: { title: "Tulis yang kamu mau", body: "Klik di sini, lalu jelaskan videonya dengan kata-katamu sendiri; lampirkan gambar atau klip kalau ada. Agenmu yang mengerjakan, dan bertanya kalau ada yang perlu kamu putuskan." },
+      },
+      path: "/",
+      target: "ask",
+    },
+    {
+      text: {
+        en: { title: "Start from any page", body: "This button opens the same box from every page. To go on with something you made before, pick its picture above the box. The full list can also track a folder, copy a project in, or start an empty one." },
+        id: { title: "Mulai dari halaman mana pun", body: "Tombol ini membuka kotak yang sama dari semua halaman. Mau melanjutkan yang sudah pernah dibuat? Pilih gambarnya di atas kotak. Dari daftar lengkapnya kamu juga bisa melacak folder, menyalin proyek, atau mulai dari proyek kosong." },
       },
       path: "/",
       target: "new",
     },
     {
       text: {
-        en: { title: "Brief your agent", body: "Pick a task and fill in the fields to get a finished prompt. Use it in the chat here, or copy it into another agent." },
-        id: { title: "Beri brief ke agenmu", body: "Pilih jenis tugas dan isi kolomnya untuk mendapat prompt yang sudah jadi. Pakai di chat di sini, atau salin ke agen lain." },
+        en: { title: "Need a fuller brief?", body: "Pick a task and fill in the fields to get a finished prompt. Use it in the chat here, or copy it into another agent." },
+        id: { title: "Butuh brief yang lebih lengkap?", body: "Pilih jenis tugas dan isi kolomnya untuk mendapat prompt yang sudah jadi. Pakai di chat di sini, atau salin ke agen lain." },
       },
       path: "/starter",
       target: "starter",
     },
     {
       text: {
-        en: { title: "Chat without a terminal", body: "Talk to Claude Code or Codex right here. It knows which version you have open, and new versions appear in the Studio when it is done." },
-        id: { title: "Ngobrol tanpa terminal", body: "Bicara langsung dengan Claude Code atau Codex dari sini. Ia tahu versi mana yang sedang kamu buka, dan versi baru muncul di Studio setelah selesai." },
+        en: { title: "The conversation", body: "Claude Code or Codex answers where you asked, and you reply there; when it needs a decision, press one of the buttons under its answer. Minimise it to look around while it works; a small button in the corner brings it back. This opens the conversation too." },
+        id: { title: "Percakapannya", body: "Claude Code atau Codex menjawab di tempat kamu bertanya, dan kamu membalasnya di sana; saat ia butuh keputusan, tekan salah satu tombol di bawah jawabannya. Kecilkan dengan “Minimise” untuk melihat-lihat selama ia bekerja; tombol kecil di pojok membukanya lagi. Percakapannya juga bisa dibuka dari sini." },
       },
       target: "agent",
     },
@@ -142,8 +150,8 @@ export function tourSteps({ example, videos, tracked }: TourContext): TourStep[]
     },
     example && {
       text: {
-        en: { title: "Hand the next step to your agent", body: "A prompt that already knows this version, to use in the chat or copy. With open comments, you also get one that asks the agent to fix them." },
-        id: { title: "Serahkan langkah berikutnya ke agen", body: "Prompt yang sudah memuat info versi ini, untuk dipakai di chat atau disalin. Kalau ada komentar yang belum selesai, ada juga prompt untuk meminta agen memperbaikinya." },
+        en: { title: "Ask for the next version", body: "Write what should change and your agent makes the next version from this one. This version stays as it is. Open review comments can be added with one click." },
+        id: { title: "Minta versi berikutnya", body: "Tulis apa yang perlu diubah, lalu agenmu membuat versi berikutnya dari versi ini. Versi ini tetap seperti semula. Komentar review yang belum selesai bisa ditambahkan dengan satu klik." },
       },
       path: example.href,
       target: "next-step",
@@ -171,11 +179,11 @@ export function tourSteps({ example, videos, tracked }: TourContext): TourStep[]
       text: {
         en: {
           title: "Compare two versions",
-          body: "Play two versions in sync and see what changed between them: settings, loudness, and for AI-generated clips the model, prompt, seed and cost.",
+          body: "Play two versions in sync or one at a time, and see what changed between them: settings, loudness, and for AI-generated clips the model, prompt, seed and cost.",
         },
         id: {
           title: "Bandingkan dua versi",
-          body: "Putar dua versi bersamaan dan lihat apa yang berubah: pengaturan, kenyaringan audio, dan untuk video buatan AI juga model, prompt, seed, dan biayanya.",
+          body: "Putar dua versi bersamaan atau satu per satu, lalu lihat apa yang berubah: pengaturan, kenyaringan audio, dan untuk video buatan AI juga model, prompt, seed, dan biayanya.",
         },
       },
       path: `/compare?a=${encodeURIComponent(example.dir)}`,

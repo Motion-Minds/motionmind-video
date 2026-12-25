@@ -20,10 +20,10 @@ export const SHORTCUTS: { keys: string[]; label: string; needs?: "comment" }[] =
   { keys: ["?"], label: "Show / hide shortcuts" },
 ];
 
-/** Typing, picking and pressing keep their own keys; Space on a focused video or button is left to the browser. */
+/** Typing, picking, pressing and the agent window keep their own keys; Space on a focused video or button is left to the browser. */
 function ownsKey(target: EventTarget | null, key: string): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target.closest("input, textarea, select")) return true;
+  if (target.isContentEditable || target.closest("input, textarea, select, .agent")) return true;
   return key === " " && Boolean(target.closest("button, a, summary, video"));
 }
 

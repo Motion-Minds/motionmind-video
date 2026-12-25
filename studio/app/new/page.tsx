@@ -1,14 +1,15 @@
+import { AskButton } from "@/components/AskButton";
 import Link from "next/link";
 import { ImportForm, InitForm, TrackForm } from "@/components/ActionForms";
 import { AutologNotice } from "@/components/AutologStatus";
 import { autologStatus } from "@/core/store";
-import { listBrands, listCampaigns, store } from "@/lib/hub";
+import { aspectOf, listBrands, listCampaigns, store } from "@/lib/hub";
 
 export const dynamic = "force-dynamic";
 
 type Mode = "track" | "create" | "import";
 
-/** The three ways in, in plain language first; the CLI equivalent and exact file effects sit behind "What happens exactly". */
+/** For people who bring or build a project themselves (the agent box is the usual way), in plain language first; the CLI equivalent and exact file effects sit behind "What happens exactly". */
 const MODES: { id: Mode; title: string; when: string; does: string }[] = [
   {
     id: "track",
@@ -17,33 +18,36 @@ const MODES: { id: Mode; title: string; when: string; does: string }[] = [
     does: "Every new render in that folder is saved here as a new version automatically.",
   },
   {
-    id: "create",
-    title: "Start a new version here",
-    when: "You (or your agent) want to build the next version inside MotionMind.",
-    does: "Creates a fresh HyperFrames project for the version, ready to edit.",
-  },
-  {
     id: "import",
     title: "Copy in an existing project",
     when: "You have a HyperFrames project elsewhere and want to continue it here.",
     does: "Copies it in once; the original folder is left as it is.",
+  },
+  {
+    id: "create",
+    title: "Start empty",
+    when: "You want to build the video yourself, or have the agent fill an empty project.",
+    does: "Creates a blank HyperFrames project. Nothing is copied from earlier versions.",
   },
 ];
 
 export default async function NewRunPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; brand?: string; campaign?: string; version?: string }>;
+  searchParams: Promise<{ mode?: string; brand?: string; campaign?: string }>;
 }) {
   const q = await searchParams;
   const campaigns = listCampaigns();
   const brands = listBrands();
   const names = [...new Set(campaigns.map((c) => c.campaign))];
-  // "+ v<N>" on a campaign page passes a version: that is a request to create, so skip the choice.
-  const mode: Mode | null = MODES.some((m) => m.id === q.mode) ? (q.mode as Mode) : q.version ? "create" : null;
+  const next = Object.fromEntries(campaigns.map((c) => [`${c.brand}/${c.campaign}`, c.nextVersion]));
+  // A new version usually keeps the campaign's format.
+  const latest = campaigns.find((c) => c.brand === q.brand && c.campaign === q.campaign)?.runs.find((r) => r.kind !== "empty");
+  const resolution = { "16:9": "landscape", "1:1": "square" }[(latest && aspectOf(latest)) ?? ""];
+  const mode: Mode | null = MODES.find((m) => m.id === q.mode)?.id ?? null;
   const hrefFor = (id: Mode) => {
     const p = new URLSearchParams({ mode: id });
-    for (const k of ["brand", "campaign", "version"] as const) if (q[k]) p.set(k, q[k]!);
+    for (const k of ["brand", "campaign"] as const) if (q[k]) p.set(k, q[k]!);
     return `/new?${p}`;
   };
   const current = MODES.find((m) => m.id === mode) ?? null;
@@ -52,14 +56,18 @@ export default async function NewRunPage({
     <>
       <div className="page-head">
         <div>
-          <h1>New version</h1>
+          <h1>Use your own project</h1>
           <p className="lead">
             {q.brand && q.campaign ? (
               <>
                 For <span className="mono">{q.brand}/{q.campaign}</span>.{" "}
               </>
             ) : null}
-            {current ? "Not the right option? Pick another one below." : "How should this version get into MotionMind?"}
+            {current ? "Not the right option? Pick another one below." : "How should it get into MotionMind?"} Or{" "}
+            <AskButton className="link">
+              let your agent make the video
+            </AskButton>
+            .
           </p>
         </div>
       </div>
@@ -88,12 +96,12 @@ export default async function NewRunPage({
       )}
       {mode === "create" && (
         <section className="panel section">
-          <h2>Start a new version here</h2>
+          <h2>Start empty</h2>
           <Details>
             <code>motionmind init</code>: creates the campaign memory (TASTE/PROGRESS/LOG/plan/design.html) if missing, the{" "}
-            <code>runs/v&lt;N&gt;-&lt;name&gt;/</code> folder, and a HyperFrames project in <code>src/</code>. Existing versions are never overwritten.
+            <code>runs/v&lt;N&gt;-&lt;name&gt;/</code> folder, and a HyperFrames project in <code>src/</code>. Existing versions are never overwritten. Brand logo and fonts are copied to <code>src/assets/brand/</code>.
           </Details>
-          <InitForm brands={brands} campaigns={names} brand={q.brand ?? ""} campaign={q.campaign ?? ""} version={q.version ?? "v1-"} />
+          <InitForm brands={brands} campaigns={names} brand={q.brand} campaign={q.campaign} next={next} resolution={resolution} />
         </section>
       )}
       {mode === "import" && (
@@ -104,7 +112,7 @@ export default async function NewRunPage({
             <code>runs/&lt;version&gt;/src/</code> once, to continue in the store. The source folder is left untouched; <code>node_modules/</code>,{" "}
             <code>renders/</code> and caches are skipped.
           </Details>
-          <ImportForm brands={brands} campaigns={names} brand={q.brand} campaign={q.campaign} />
+          <ImportForm brands={brands} campaigns={names} brand={q.brand} campaign={q.campaign} next={next} />
         </section>
       )}
     </>
