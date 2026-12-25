@@ -72,6 +72,12 @@ test("tool labels show workspace paths, and full paths outside it", () => {
   assert.equal(toolLabel("Edit", { file_path: "/w/projects/a.html" }, "/w"), "Edit projects/a.html");
   assert.equal(toolLabel("Read", { file_path: "/etc/hosts" }, "/w"), "Read /etc/hosts");
   assert.equal(toolLabel("Bash", { command: "cd /w/projects/a/src && cp /w/shared/x.png assets/" }, "/w"), "Run cp shared/x.png assets/");
+  // A real root of this platform: backslashes and a drive letter on Windows.
+  const root = path.resolve("/w");
+  const image = path.join(root, "shared", "x.png");
+  assert.equal(toolLabel("Edit", { file_path: image }, root), "Edit shared/x.png");
+  assert.equal(toolLabel("Bash", { command: `ffprobe ${root}${path.sep}x.mp4` }, root), "Run ffprobe x.mp4");
+  assert.equal(toolLabel("Bash", { command: `ffprobe ${root.split(path.sep).join("/")}/x.mp4` }, root), "Run ffprobe x.mp4");
 });
 
 test("the open page is passed on only when it is a real version or campaign address", () => {

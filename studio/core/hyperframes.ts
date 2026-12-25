@@ -69,7 +69,8 @@ function runNpxStoppable(args: string[], opts: { cwd: string; env: NodeJS.Proces
       return resolve({ ok: false, output: (err as Error).message, aborted: false });
     }
     const group = process.platform !== "win32";
-    const child = spawn(file, argv, { cwd: opts.cwd, env: opts.env, detached: group, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    // turbopackIgnore: the command is npx, not a file in the project, so the Studio build need not trace the whole folder.
+    const child = spawn(/*turbopackIgnore: true*/ file, argv, { cwd: opts.cwd, env: opts.env, detached: group, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     const chunks: Buffer[] = [];
     let size = 0;
     const keep = (b: Buffer) => {
