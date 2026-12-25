@@ -72,7 +72,7 @@ MotionMind gives the agent a **production process** and gives you a **record of 
 | 💬 | **Review** | Comments pinned to a moment in the video, resolve, **Approve / Request changes**; stored next to the version and read by the agent with `motionmind review`. |
 | 🖼️ | **Image deliverables** | Carousels, covers and thumbnails are versions too: `motionmind log <folder>` records count, size, aspect ratio and checksum, with the same stages and promote. |
 | 🎵 | **Music bed** | `motionmind music`: deterministic, sample-free 120 BPM beds with sections (tense, calm, groove, lift, outro), bells and ducking. |
-| 🔊 | **Starter SFX** | 22 CC0 sounds (clicks, pops, chimes, whooshes, risers, impacts) built in; plug in your own library any time. |
+| 🔊 | **Starter SFX** | 22 CC0 sounds (clicks, pops, chimes, whooshes, risers, impacts) built in; plug in your own library any time. `motionmind sfx check` compares your sound plan with the video: missing, late, too loud or too quiet. For more, add [motionmind-sfx](https://github.com/Motion-Minds/motionmind-sfx). |
 | 📡 | **Tracking** | Already working in HyperFrames Studio or another editor? `motionmind track` logs every render or export as a version. |
 
 ### What you can make
@@ -433,7 +433,8 @@ one-liner and the Claude Code plugin route.
 | `motionmind promote <run_id> --stage production\|staging\|archived [--force] [--campaign b/c]` · `list [--json]` · `compare <a> <b> [--campaign b/c] [--json]` | registry operations; production requires passing QA |
 | `motionmind review b/c <version> [--comment "…" --at <s>] [--resolve <id>] [--approve\|--request-changes --note "…"]` | the version's review: comments pinned to a video time and a verdict, also left from the Studio version page |
 | `motionmind music --out x.wav --duration 15 --sections "0:tense,2:groove,5:outro"` | deterministic music bed; section numbers are bars (0-based), not seconds |
-| `motionmind sfx list [--query]` · `sfx scan` | SFX catalogue (built-in CC0 pack, or your library) |
+| `motionmind sfx list [--query]` · `sfx scan` | SFX catalogue (built-in CC0 pack, or your library) with each sound's peak and loudness |
+| `motionmind sfx check b/c <version>` | compare the plan (`plan/sfx.md`) with the version's audio clips: missing, late, too loud or too quiet |
 
 ## How the skill keeps quality up
 

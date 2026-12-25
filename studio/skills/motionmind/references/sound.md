@@ -16,7 +16,7 @@ motionmind music --out src/assets/audio/music.wav --duration 15 --bpm 120 \
 
 ## Sound effects
 ```bash
-motionmind sfx list --query whoosh        # id · duration · licence · file
+motionmind sfx list --query whoosh        # id · length · peak · loudness · licence · file
 motionmind sfx list --unlicensed           # what must not ship in commercial work
 ```
 The catalogue is the user's library (`MOTIONMIND_SFX`, `sfx_library` in `motionmind.config.json`, or `~/.motionmind/sfx`, one folder per
@@ -25,14 +25,37 @@ impacts — licence recorded per file). New sounds: drop them in a category fold
 `motionmind sfx scan`, fill `source` and `license`. Copy every sound you use into `src/assets/sfx/` so later library
 changes never alter a rendered version. Never download sounds without a licence you can record.
 
-Cue map (one sound per meaningful event; silence is a choice too):
-| Event | Sound | Level (`data-volume`) |
+**Plan first.** Write `plan/sfx.md` with the storyboard and get it approved with it. Ask of each moment whether a viewer would
+miss the sound; under music, 2–5 accents carry a short promo.
+
+```markdown
+| Time | Event | Sound | Level | Why |
+|---|---|---|---|---|
+| 2.00 | cut to the dashboard | whoosh-soft | -2 | biggest change of place |
+| 4.10 | cards appear | — | | the music carries it |
+| 6.50 | tap on "Pay" | click | -7 | the action the film is about |
+```
+`Time` is the film second of the cut, contact or landing. `Sound` is a file name without extension, or `—` for silent on purpose.
+`Level` is dB against the music around that moment; without music, the loudest effect is 0 and the others are below it.
+
+| Event | Sound | Level |
 |---|---|---|
-| Scene change | soft whoosh, start 0.1 s before the cut | 0.18–0.25 |
-| Word/line reveal | tiny tick or pop, not on every word | 0.06–0.1 |
-| Tap / click | click | 0.25–0.35 |
-| Result / success | bright pop or chime | 0.2–0.3 |
-| Logo / CTA | the music bell, or one pop | — |
+| Big change of place | whoosh as long as the move | −6…0 |
+| Card, badge or message appears | pop, not one per item | −8…−3 |
+| Tap / click / toggle | one click voice for the whole film | −11…−5 |
+| Result / success | chime | 0…+4 |
+| Logo / CTA | the music's ending, or one soft sound | −2…+4 |
+
+**Place by the peak.** The *loudest point* belongs on the event: `data-start` = `Time` − the `peak` that `sfx list` prints. A whoosh
+that merely starts at the cut is heard late. Put the clips in the root `index.html` with `src="assets/sfx/…"`, then:
+```bash
+motionmind sfx check <brand>/<campaign> <version>     # before every render
+```
+Fix every `✗`; late clips and wrong volumes come with the value to set. If the picture moved, correct the plan's `Time` first. You
+cannot hear: never say a sound fits, ask the user to listen.
+
+For more (the picture around each sound, licences, too many effects, rating by ear) there is the separate
+[motionmind-sfx](https://github.com/Motion-Minds/motionmind-sfx); it reads the same `plan/sfx.md`. If its skill is installed, use that instead of this section.
 
 Trim each clip with `data-duration` and a short `data-fade-out`; never let SFX tails overlap the next cue.
 

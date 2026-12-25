@@ -76,7 +76,7 @@ motionmind log ./clip.mp4 --campaign acme/launch-15s --model veo-3 --prompt-file
 | `ui` · `watch` | Studio (loopback only, sandboxed workspace files) and autolog of tracked projects |
 | `init` · `import` · `edit` · `render` | author, edit (HyperFrames Studio) and render versions; production/archived versions are frozen (`render --force` overrides) |
 | `log` · `track` · `promote` · `list` · `compare` | record, stage and compare versions; new versions start as `staging`, production requires −14 ±0.5 LUFS and true peak ≤ −1 dBFS (`--force` overrides); `--campaign` narrows a bare version; `list` and `compare` take `--json` |
-| `music` · `sfx` | deterministic music bed, CC0 starter SFX pack |
+| `music` · `sfx` | deterministic music bed, CC0 starter SFX pack, SFX plan check |
 
 `motionmind help` lists every option.
 

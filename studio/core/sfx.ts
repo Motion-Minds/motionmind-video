@@ -1,5 +1,5 @@
 // SFX library catalog. The library lives outside the store (shared by every agent): one folder per category
-// (Clicks/, Pop/, Whooshes/, …) and a catalog.json recording every sound with duration, checksum, and the manual
+// (Clicks/, Pop/, Whooshes/, …) and a catalog.json recording every sound with duration, peak, level, checksum, and the manual
 // fields agents must respect: source, license, tags, notes.
 //
 // Adding sounds: put the file in a category folder (new folder = new category), run `motionmind sfx scan`, then fill
@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { measureHit } from "./loudness.ts";
 import { run } from "./media.ts";
 import { expandHome, isDir, isFile, packageDir, stamp, Store, UserError } from "./store.ts";
 
@@ -20,6 +21,9 @@ export interface Sound {
   file: string;
   category: string;
   duration_s: number | null;
+  /** Loudest moment (seconds from the start) and its loudness; absent until `sfx scan` has measured them. */
+  peak_s?: number | null;
+  level_lufs?: number | null;
   sha1: string;
   added: string;
   source: string;
@@ -59,7 +63,7 @@ export function sfxLibrary(): string {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
-function load(lib: string): Catalog {
+export function loadCatalog(lib: string): Catalog {
   const file = path.join(lib, CATALOG);
   return isFile(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as Catalog) : { version: 1, updated_at: "", sounds: [] };
 }
@@ -91,7 +95,7 @@ function walk(lib: string, parts: string[] = []): string[][] {
 
 /** Add new files, drop removed ones, keep the manual fields (source, license, tags, notes) of known ones. */
 export async function scan(lib: string): Promise<{ lines: string[] }> {
-  const catalog = load(lib);
+  const catalog = loadCatalog(lib);
   const known = new Map(catalog.sounds.map((s) => [s.file, s]));
   const now = stamp();
   const today = now.slice(0, 10);
@@ -108,11 +112,14 @@ export async function scan(lib: string): Promise<{ lines: string[] }> {
     const category = parts.length > 1 ? parts[0] : "Uncategorized";
     const abs = path.join(lib, ...parts);
     const old = known.get(rel);
+    const hit = await measureHit(abs);
     const entry: Sound = {
       id: `${slug(category)}/${slug(path.parse(name).name)}`,
       file: rel,
       category,
       duration_s: await duration(abs),
+      peak_s: hit?.peak_s ?? null,
+      level_lufs: hit?.level_lufs ?? null,
       sha1: createHash("sha1").update(fs.readFileSync(abs)).digest("hex"),
       added: old?.added ?? today,
       source: old?.source ?? "",
@@ -136,7 +143,7 @@ export async function scan(lib: string): Promise<{ lines: string[] }> {
 }
 
 export function list(lib: string, filter: { category?: string; query?: string; unlicensed?: boolean }): { lines: string[] } {
-  const sounds = load(lib).sounds;
+  const sounds = loadCatalog(lib).sounds;
   if (!sounds.length) throw new UserError("catalog.json is empty; run `motionmind sfx scan` first.");
   const category = filter.category?.toLowerCase();
   const query = filter.query?.toLowerCase();
@@ -146,7 +153,12 @@ export function list(lib: string, filter: { category?: string; query?: string; u
       (!query || `${s.file} ${s.tags.join(" ")}`.toLowerCase().includes(query)) &&
       (!filter.unlicensed || !s.license),
   );
-  const lines = rows.map((s) => `${s.id.padEnd(44)} ${(s.duration_s || 0).toFixed(2).padStart(6)}s  ${(s.license || "(licence?)").padEnd(14)} ${s.file}`);
+  const lines = rows.map((s) => {
+    const peak = s.peak_s == null ? "peak ?" : `peak ${s.peak_s.toFixed(2)}s`;
+    const level = s.level_lufs == null ? "? LUFS" : `${s.level_lufs.toFixed(1)} LUFS`;
+    return `${s.id.padEnd(44)} ${(s.duration_s || 0).toFixed(2).padStart(6)}s  ${peak.padEnd(10)}  ${level.padStart(10)}  ${(s.license || "(licence?)").padEnd(14)} ${s.file}`;
+  });
   lines.push(`${rows.length} sounds · library: ${lib}`);
+  if (rows.some((s) => s.peak_s === undefined)) lines.push("Some sounds have no peak or level yet; run `motionmind sfx scan` to measure them.");
   return { lines };
 }

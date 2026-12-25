@@ -49,6 +49,14 @@
   brand (a whole brand can be chosen too), next to a search field and the stages with their counts. The number tiles on the home
   page are gone; the same numbers are in the filters and the sidebar.
 - Starter kit: a brand can be typed for a new video, so the prompt also works in a new workspace.
+- **Check sound effects before rendering.** The agent writes `plan/sfx.md` (which moments get a sound, which stay silent) with the
+  storyboard, and `motionmind sfx check <brand>/<campaign> <version>` compares it with the version's audio clips: missing or
+  unplanned sounds, sounds that land late, and effects louder or quieter than planned, with the value to set.
+- `motionmind sfx list` shows where each sound peaks and how loud it is. Run `motionmind sfx scan` once to measure your own
+  library.
+- The sound guide no longer says to start a whoosh 0.1 s before the cut; with the bundled whooshes the peak came up to 0.3 s late.
+- The full tool, with the picture around each sound and rating by ear, is a project of its own:
+  [motionmind-sfx](https://github.com/Motion-Minds/motionmind-sfx). It reads the same plan.
 
 ## 0.5.0
 

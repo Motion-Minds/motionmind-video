@@ -15,6 +15,7 @@ import { musicBed } from "../core/music.ts";
 import { doctor } from "../core/checks.ts";
 import * as sfx from "../core/sfx.ts";
 import { installSkill, packageVersion, setupWorkspace } from "../core/setup.ts";
+import { checkSfx } from "../core/sfx-check.ts";
 import { beatAutolog, clearAutolog, expandHome, isDir, isFile, parseCampaign, STAGES, Store, UserError, type Stage } from "../core/store.ts";
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -60,6 +61,8 @@ Track & view:
                                                                           kind: tense|calm|groove|lift|outro
   motionmind sfx scan                                                     refresh the SFX library's catalog.json (manual fields kept)
   motionmind sfx list [--category X] [--query Y] [--unlicensed]           library: ${"$"}MOTIONMIND_SFX, sfx_library, ~/.motionmind/sfx, bundled pack
+  motionmind sfx check <brand>/<campaign> <version>                       compare plan/sfx.md with the version's audio clips: missing,
+                                                                          late, too loud or too quiet, with the value to set
   motionmind migrate                                                      convert an old hub (dashboard/registry.json) to store 3.0
   motionmind store                                                        print the store location
   motionmind --version                                                    print the motionmind version
@@ -314,7 +317,14 @@ async function main(argv: string[]) {
         const res = sfx.list(lib, values);
         return print(lib === sfx.bundledSfx() ? { lines: [...res.lines, "(MotionMind's bundled SFX pack, CC0 — add your own library via MOTIONMIND_SFX)"] } : res);
       }
-      throw new UserError(`Unknown sfx subcommand: ${sub ?? "(none)"} (scan | list)\n\n${HELP}`);
+      if (sub === "check") {
+        const { positionals } = args(more, {});
+        const res = await checkSfx(store, { campaign: need(positionals[0], "Campaign"), version: need(positionals[1], "Version") });
+        print(res);
+        if (!res.ok) process.exitCode = 1;
+        return;
+      }
+      throw new UserError(`Unknown sfx subcommand: ${sub ?? "(none)"} (scan | list | check)\n\n${HELP}`);
     }
     case "setup": {
       const { values, positionals } = args(rest, { "no-hyperframes-skill": { type: "boolean" }, force: { type: "boolean" } });
