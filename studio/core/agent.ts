@@ -110,11 +110,16 @@ const short = (s: string, max = 90) => (s.length > max ? `${s.slice(0, max - 1)}
 export function toolLabel(name: string, input: Json, root: string): string {
   const file = str(input.file_path) || str(input.path);
   const where = file ? path.relative(root, file) || "." : "";
-  const shown = where.startsWith("..") ? file : where;
+  // On Windows a file on another drive has no relative path: path.relative returns it whole.
+  const shown = where.startsWith("..") || path.isAbsolute(where) ? file : where.split(path.sep).join("/");
   if (name === "Bash") {
     // Agents write out the workspace's full path, which would push the command itself out of sight.
-    const command = str(input.command).split("\n")[0].replaceAll(`${root}/`, "").replaceAll(root, ".").replace(/^cd \S+ && /, "");
-    return short(`Run ${command}`);
+    // On Windows they write it with either slash.
+    let command = str(input.command).split("\n")[0];
+    for (const dir of new Set([root, root.split(path.sep).join("/")])) {
+      command = command.replaceAll(`${dir}/`, "").replaceAll(`${dir}${path.sep}`, "").replaceAll(dir, ".");
+    }
+    return short(`Run ${command.replace(/^cd \S+ && /, "")}`);
   }
   if (name === "Read") return short(`Read ${shown}`);
   if (name === "Write") return short(`Write ${shown}`);

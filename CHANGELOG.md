@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Windows: logging no longer fails with `EPERM` when several processes use the workspace at once**, such as autolog
+  writing the registry while the Studio reads it.
+- **Windows: the agent chat shows workspace paths shortened and with `/`**, as on macOS and Linux.
+
 ## 0.5.0
 
 Chat with your agent in the Studio, a guided tour, and a record of how AI-generated clips were made. 0.4.0 was tagged but

@@ -280,19 +280,40 @@ export function autologStatus(store: Store, now = Date.now()): AutologStatus {
 
 export const defaultRunId =(campaign: string, version: string) => `${campaign.replace("/", "-")}-${version.split("-")[0]}`;
 
+/**
+ * Windows refuses to open a file that another process is deleting, and to replace one that another process has open
+ * (EPERM, sometimes EACCES or EBUSY). Both pass in a moment, but a real permission problem looks the same there, so
+ * callers must stop retrying at some point.
+ */
+const busyOnWindows = (err: unknown) =>
+  process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes((err as NodeJS.ErrnoException).code ?? "");
+
+const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
 /** Write via a temp file and rename, so readers never see a half-written file. */
 export function writeAtomic(file: string, text: string) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
+  const deadline = Date.now() + 2_000;
+  for (;;) {
+    try {
+      return fs.renameSync(tmp, file);
+    } catch (err) {
+      if (!busyOnWindows(err) || Date.now() > deadline) {
+        fs.rmSync(tmp, { force: true });
+        throw err;
+      }
+      sleep(5);
+    }
+  }
 }
 
-/** PID written in a lock file; null when the file is gone (its holder released it). */
+/** PID written in a lock file; null when the file is gone or going (its holder released it). */
 function lockOwner(lockFile: string): number | null {
   try {
     return Number(fs.readFileSync(lockFile, "utf8"));
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if ((err as NodeJS.ErrnoException).code === "ENOENT" || busyOnWindows(err)) return null;
     throw err;
   }
 }
@@ -306,6 +327,7 @@ function removeStaleLock(lockFile: string, deadOwner: number): boolean {
   try {
     fs.writeFileSync(guard, String(process.pid), { flag: "wx" });
   } catch (err) {
+    if (busyOnWindows(err)) return false; // another waiter has just finished: the caller waits and looks again
     if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
     // Another waiter is removing it; clear the guard only if that waiter died mid-way.
     const holder = lockOwner(guard);
@@ -327,12 +349,15 @@ export function withLock<T>(lockFile: string, fn: () => T): T {
       fs.writeFileSync(lockFile, String(process.pid), { flag: "wx" });
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-      const owner = lockOwner(lockFile);
-      if (owner === null) continue; // released between our attempt and the read: try again at once
+      const releasing = busyOnWindows(err);
+      if (!releasing && (err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      const late = Date.now() > deadline;
+      if (releasing && late) throw err; // never became free: a real permission problem
+      const owner = releasing ? null : lockOwner(lockFile);
+      if (!releasing && owner === null && !late) continue; // released between our attempt and the read: try again at once
       if (owner && !pidAlive(owner) && removeStaleLock(lockFile, owner)) continue;
-      if (Date.now() > deadline) throw new UserError(`Registry is locked by PID ${owner} (${lockFile}).`);
-      else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      if (late) throw new UserError(`Registry is locked by PID ${owner ?? "unknown"} (${lockFile}).`);
+      sleep(50);
     }
   }
   try {
