@@ -50,6 +50,8 @@ export interface UploadPart {
   offset: unknown;
   /** The name the first part got; not sent with the first one. */
   file?: unknown;
+  /** When the original was last changed, in ms. */
+  modified?: unknown;
   data: Uint8Array;
 }
 
@@ -72,6 +74,8 @@ export async function addPart(store: Store, part: UploadPart): Promise<{ file: s
   const done = have + part.data.length === size;
   if (done) {
     fs.renameSync(partial, file);
+    const modified = Number(part.modified);
+    if (modified > 0 && modified <= Date.now()) fs.utimesSync(file, new Date(), new Date(modified));
     if (attachmentKind(file) === "video") await makeFrames(file);
   }
   return { file: path.basename(file), done };

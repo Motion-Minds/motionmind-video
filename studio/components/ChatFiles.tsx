@@ -19,7 +19,7 @@ async function upload(file: File, signal: AbortSignal, onProgress: (share: numbe
   for (let offset = 0; offset < file.size; offset += PART_BYTES) {
     const res = await fetch("/api/agent/upload", {
       method: "POST",
-      headers: { "Content-Type": "application/octet-stream", ...describe({ name: file.name, size: file.size, offset, file: name }) },
+      headers: { "Content-Type": "application/octet-stream", ...describe({ name: file.name, size: file.size, offset, file: name, modified: file.lastModified }) },
       body: file.slice(offset, offset + PART_BYTES),
       signal,
     });

@@ -10,7 +10,8 @@ it carries only that.
 
 ## Before you start
 
-- `npm whoami` prints an account with publish rights on `motionmind` (`npm login` otherwise; have your 2FA code ready).
+- `npm whoami` prints an account listed by `npm owner ls motionmind`. A `401` means the saved token expired: run
+  `npm logout && npm login` (have your 2FA code ready). Publishing with a dead token fails with a misleading `E404`.
 - `gh auth status` is logged in to GitHub.
 - The changes are merged, or in the pull request you will merge, and CI is green except where noted.
 - `cd studio && npm run build` passes locally. If `next build` stops with `SecurityFatalError`, the installed Next.js
@@ -94,6 +95,7 @@ checked tarball is not the published one).
 
 ```bash
 gh release create vX.Y.Z --title "X.Y.Z" --notes "See CHANGELOG.md: https://github.com/Motion-Minds/motionmind-video/blob/main/CHANGELOG.md"
+cd /tmp                                             # not inside the clone: there npx runs the local package, not npm's
 npx -y motionmind@X.Y.Z --version
 npx -y motionmind@X.Y.Z setup /tmp/mm-smoke --no-hyperframes-skill && rm -rf /tmp/mm-smoke
 ```

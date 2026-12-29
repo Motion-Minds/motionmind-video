@@ -4,6 +4,7 @@
 //   <store>/registry.json          logged runs (params, metrics, artifacts, stage)
 //   <store>/projects/<brand>/<campaign>/{TASTE.md,PROGRESS.md,LOG.md,plan/,runs/<version>/}
 //   <store>/shared/brands/<brand>/ optional brand kits
+//   <store>/.usage.jsonl          tokens used by the chat's agents (core/usage.ts)
 //   <store>/.trash/                versions deleted in the Studio (core/tidy.ts)
 //
 // Resolution: MOTIONMIND_STORE env → nearest ancestor of the working directory with motionmind.store.json → ~/.motionmind.
@@ -24,6 +25,7 @@ export interface RunSource {
   kind: "hub" | "tracked" | "file";
   dir?: string | null;
   file?: string | null;
+  /** When the original file was last changed; with kind "file" the version counts as made then (core/archive.ts). */
   file_mtime?: string | null;
 }
 
@@ -52,6 +54,8 @@ export interface RegistryRun {
     prompt?: string;
     seed?: string;
     cost_usd?: number;
+    credits?: number;
+    tokens?: number;
   };
   artifacts: Partial<Record<"html" | "mp4" | "contact_sheet" | "design_board" | "breakdown" | "src", string | null>> & {
     /** Image deliverable: the run's image files in display order (store-relative). */

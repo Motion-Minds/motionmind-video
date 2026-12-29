@@ -3,16 +3,20 @@ import { notFound } from "next/navigation";
 import { AskAgent } from "@/components/AskAgent";
 import { EditForm, RenderForm, TrackForm, UntrackForm } from "@/components/ActionForms";
 import { AutologNotice } from "@/components/AutologStatus";
+import { ContinueIn } from "@/components/ContinueIn";
 import { CopyPromptButton } from "@/components/CopyPrompt";
 import { Markdown } from "@/components/Markdown";
 import { Term } from "@/components/Term";
+import { ProjectUsage } from "@/components/ProjectUsage";
 import { RunsGallery } from "@/components/RunsGallery";
+import { reviewNotes } from "@/lib/prompts";
 import { toCard } from "@/lib/cards";
 import { categoryLabel } from "@/lib/categories";
 import { autologStatus, stamp } from "@/core/store";
 import { renderKey, renderStartedAt } from "@/lib/renders";
+import { continueProps } from "@/lib/continue-props";
 import { campaignPrompt } from "@/lib/agent-prompts";
-import { aspectOf, campaignCategories, getCampaign, listBrands, mediaUrl, store } from "@/lib/hub";
+import { aspectOf, campaignCategories, getCampaign, listBrands, mediaUrl, readText, store } from "@/lib/hub";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +25,13 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
   const c = getCampaign(brand, campaign);
   if (!c) notFound();
   const latest = c.runs.find((r) => r.kind !== "empty") ?? null;
+
+  const goOn = continueProps({
+    // Of a tracked project the original is what gets changed, not the copies here.
+    campaign: `${brand}/${campaign}`, path: c.tracked?.dir ?? store.path(c.dir), title: latest?.registry?.title,
+    about: [["Versions so far", c.runs.length], ["Latest version", latest?.version], ["Format", latest && aspectOf(latest)], ["Concept", latest?.registry?.params.concept_name], ["Hook", latest?.registry?.params.hook_copy], ["CTA", latest?.registry?.params.cta_copy]],
+    breakdown: latest && readText(latest.breakdown), notes: latest ? reviewNotes(latest.review) : "",
+  });
 
   return (
     <>
@@ -47,6 +58,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
             const p = campaignPrompt({ brand, campaign, nextVersion: c.nextVersion, aspect: latest ? (aspectOf(latest) ?? null) : null });
             return p && <CopyPromptButton prompt={p} />;
           })()}
+          {goOn && <ContinueIn {...goOn} />}
         </div>
       </div>
 
@@ -65,6 +77,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ brand
           {c.logTail.length ? <div className="log">{c.logTail.join("\n")}</div> : <p className="muted">No LOG.md yet.</p>}
         </section>
       </div>
+
+      <ProjectUsage store={store} project={`${brand}/${campaign}`} />
 
       <section className="panel section">
         {c.tracked ? (

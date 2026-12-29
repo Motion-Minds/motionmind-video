@@ -9,6 +9,7 @@ import readline from "node:readline";
 import { HF_VERSION } from "./hyperframes.ts";
 import { run } from "./media.ts";
 import type { SignIn } from "./sign-in.ts";
+import { claudeUsage, codexUsage, type TurnUsage } from "./usage.ts";
 import { isFile, UserError, type Store } from "./store.ts";
 
 export const AGENT_MODES = ["edit", "read"] as const;
@@ -26,7 +27,9 @@ export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool"; id: string; label: string }
   | { type: "tool-end"; id: string; status: "done" | "failed" | "refused" }
-  | { type: "end"; error: string | null };
+  | { type: "end"; error: string | null; usage?: TurnUsage };
+
+const used = (usage: TurnUsage | null) => (usage ? { usage } : {});
 
 const HF_MAJOR = HF_VERSION.split(".")[0];
 /** Commands a turn may run besides the agent's own read-only ones. A version must be a number: npm also accepts aliases. */
@@ -39,6 +42,11 @@ What is recorded about each version (stage, checks, and the model, prompt, seed 
 When they ask for a new video without naming a brand or campaign, do not ask for one: reuse what fits in the workspace or pick short lowercase names yourself, and say which. A new version takes the campaign's next free number.
 Whenever you name a version in an answer, above all one you just made, write it as a link the panel can open: [v2-new-hook](/r/<brand>/<campaign>/<version>).
 When you stop because the user has to decide (which concept, whether the storyboard or the draft is right), end that answer with one last line of 1 to 4 short replies in the user's language, your suggestion first: [[Looks good, make it|Show me another idea]]. The panel shows them as buttons and sends the pressed one back as the user's message. Leave the line out when you are not waiting for anything.
+AI clips and images come from the user's Higgsfield subscription. You cannot start one, because it spends credits: prepare it as a link that fills in the form, [Check the price](/higgsfield?model=<id>&prompt=<URL-encoded>&campaign=<brand>/<campaign>&aspect_ratio=9:16), and the user presses the button there. \`motionmind higgsfield models\` and \`motionmind higgsfield model <id>\` list ids and settings, \`motionmind higgsfield recent\` what is finished, and \`motionmind higgsfield save <job_id> --campaign <brand>/<campaign>\` keeps it as a version for free.
+To import work that is finished already, use \`motionmind inspect <file|folder>…\` (changes nothing: what is there, dates, sizes, what is here already) and then \`motionmind archive <file|folder>… --campaign <brand>/<campaign>\`, with --together and a short --title when images belong together, such as a carousel. Quote paths with spaces.
+It always copies, never changes the originals, and records where each file came from. Look only in what the user named or attached. A few files: pick the campaign yourself and do it. Many: first say how many there are, how much room they take and how you would group them, and let the user confirm.
+Never guess how something was made (prompt, model, cost): leave it out. \`archive\` stops after a minute and says how many are left: run the same command again until none are. For many versions, link the campaign as [name](/c/<brand>/<campaign>) instead of each version.
+A HyperFrames project without a render is copied with \`motionmind import <folder> <brand>/<campaign> <version>\`.
 When something is refused, do not look for a way around it: say what was needed and that it can be done from a terminal.`;
 
 const CLAUDE_BRIEF = `${BRIEF_START}
@@ -178,7 +186,7 @@ export function claudeReader(root: string): (message: unknown) => AgentEvent[] {
       });
     }
     // A failed sign-in or a used-up limit still says subtype "success", so only is_error counts.
-    if (m.type === "result") return [{ type: "end", error: m.is_error ? str(m.result) || str(Array.isArray(m.errors) ? m.errors[0] : "") || "Claude Code stopped before it finished." : null }];
+    if (m.type === "result") return [{ type: "end", error: m.is_error ? str(m.result) || str(Array.isArray(m.errors) ? m.errors[0] : "") || "Claude Code stopped before it finished." : null, ...used(claudeUsage(m)) }];
     return [];
   };
 }
@@ -212,7 +220,7 @@ export function codexReader(root: string): (message: unknown) => AgentEvent[] {
       const denied = item.status === "declined" || /denied by sandbox/i.test(str(item.aggregated_output)) || (item.status === "failed" && item.exit_code === null);
       return [...start, { type: "tool-end", id, status: denied ? "refused" : item.status === "failed" ? "failed" : "done" }];
     }
-    if (m.type === "turn.completed") return [{ type: "end", error: null }];
+    if (m.type === "turn.completed") return [{ type: "end", error: null, ...used(codexUsage(m)) }];
     // A plain "error" may be a retry that still succeeds; the turn's own failure is what counts.
     if (m.type === "turn.failed") return [{ type: "end", error: str(obj(m.error).message) || "Codex stopped before it finished." }];
     return [];

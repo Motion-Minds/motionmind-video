@@ -8,13 +8,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { generationParams } from "../core/generation.ts";
+import * as higgsfield from "../core/higgsfield.ts";
+import { fieldsOf } from "../core/higgsfield-form.ts";
 import { isLoopback } from "../core/host.ts";
+import { archive, describeInspection, inspect } from "../core/archive.ts";
 import * as runs from "../core/runs.ts";
 import * as review from "../core/review.ts";
 import { musicBed } from "../core/music.ts";
 import { doctor } from "../core/checks.ts";
 import * as sfx from "../core/sfx.ts";
 import { installSkill, packageVersion, setupWorkspace } from "../core/setup.ts";
+import { readClips, readUsage, sumUsage } from "../core/usage.ts";
 import { checkSfx } from "../core/sfx-check.ts";
 import { beatAutolog, clearAutolog, expandHome, isDir, isFile, parseCampaign, STAGES, Store, UserError, type Stage } from "../core/store.ts";
 
@@ -42,12 +46,18 @@ Track & view:
   motionmind log <image|folder> --campaign <brand>/<campaign> [--version …] [--title …] [--stage …] [--param k=v]… [--notes …]
                                                                           image deliverable (carousel, cover): a run folder of
                                                                           the campaign is logged in place, other folders are copied
-           [--model <name>] [--prompt "…" | --prompt-file <txt>] [--seed <n>] [--cost <usd>]
+           [--model <name>] [--prompt "…" | --prompt-file <txt>] [--seed <n>] [--cost <usd>] [--credits <n>] [--tokens <n>]
                                                                           how an AI-generated video or image was made; also read
-                                                                          from <file>.gen.json {"model","prompt","seed","cost_usd"}
+                                                                          from <file>.gen.json {"model","prompt","seed","cost_usd","credits","tokens"}
                                                                           next to the file, by autolog too (flags win)
   motionmind init <brand>/<campaign> <version> [--resolution portrait|landscape|square]   new version: HyperFrames project in the store
   motionmind import <folder> <brand>/<campaign> <version>
+  motionmind inspect <file|folder>… [--json]                              what finished videos and images are there, with date, size and
+                                                                          what is already in the store; changes nothing
+  motionmind archive <file|folder>… --campaign <brand>/<campaign> [--together] [--title …]
+                                                                          copy finished work in as archived versions, oldest first; a
+                                                                          folder means every video in it, --together makes its images one
+                                                                          version. Originals stay; what is already here is skipped
   motionmind edit <brand>/<campaign> [version] [--stop]                  HyperFrames Studio; no version = the tracked project
   motionmind render <brand>/<campaign> [version] [--crf 18] [--force]     no version = render the tracked project, then log it; production/archived need --force
   motionmind promote <run_id> --stage production|staging|archived [--force] [--campaign <brand>/<campaign>]
@@ -63,6 +73,12 @@ Track & view:
   motionmind sfx list [--category X] [--query Y] [--unlicensed]           library: ${"$"}MOTIONMIND_SFX, sfx_library, ~/.motionmind/sfx, bundled pack
   motionmind sfx check <brand>/<campaign> <version>                       compare plan/sfx.md with the version's audio clips: missing,
                                                                           late, too loud or too quiet, with the value to set
+  motionmind higgsfield                                                   Higgsfield (AI video and images): connected? credits left
+  motionmind higgsfield models | model <id> | recent                      its models, a model's settings, your latest generations
+  motionmind higgsfield save <job_id> --campaign <brand>/<campaign> [--version v<N>-<slug>]
+                                                                          download a finished generation as a new version (free);
+                                                                          generating spends credits: only in the Studio (/higgsfield)
+  motionmind usage [--campaign <brand>/<campaign>] [--json]               tokens of the Studio chat's agents, credits and cost of AI clips
   motionmind migrate                                                      convert an old hub (dashboard/registry.json) to store 3.0
   motionmind store                                                        print the store location
   motionmind --version                                                    print the motionmind version
@@ -92,7 +108,7 @@ function keyValues(list: string[] | undefined, numeric: boolean): Record<string,
 }
 
 /** Generation flags of `log`; the prompt comes from the flag or a text file. */
-function generationFlags(v: { model?: string; prompt?: string; "prompt-file"?: string; seed?: string; cost?: string }) {
+function generationFlags(v: { model?: string; prompt?: string; "prompt-file"?: string; seed?: string; cost?: string; credits?: string; tokens?: string }) {
   let prompt = v.prompt;
   if (v["prompt-file"] !== undefined) {
     if (prompt !== undefined) throw new UserError("Use either --prompt or --prompt-file.");
@@ -100,7 +116,7 @@ function generationFlags(v: { model?: string; prompt?: string; "prompt-file"?: s
     if (!isFile(file)) throw new UserError(`Prompt file not found: ${file}`);
     prompt = fs.readFileSync(file, "utf8");
   }
-  return generationParams({ model: v.model, prompt, seed: v.seed, cost_usd: v.cost });
+  return generationParams({ model: v.model, prompt, seed: v.seed, cost_usd: v.cost, credits: v.credits, tokens: v.tokens });
 }
 
 function stageOf(value: string | undefined): Stage | undefined {
@@ -203,7 +219,7 @@ async function main(argv: string[]) {
         campaign: { type: "string" }, version: { type: "string" }, src: { type: "string" }, title: { type: "string" }, stage: { type: "string" },
         "run-id": { type: "string" }, param: { type: "string", multiple: true }, metric: { type: "string", multiple: true }, notes: { type: "string" },
         sheet: { type: "string" }, breakdown: { type: "string" }, design: { type: "string" }, force: { type: "boolean" },
-        model: { type: "string" }, prompt: { type: "string" }, "prompt-file": { type: "string" }, seed: { type: "string" }, cost: { type: "string" },
+        model: { type: "string" }, prompt: { type: "string" }, "prompt-file": { type: "string" }, seed: { type: "string" }, cost: { type: "string" }, credits: { type: "string" }, tokens: { type: "string" },
       });
       const params = { ...keyValues(values.param, false), ...generationFlags(values) };
       const target = need(positionals[0], "Video, image or image folder");
@@ -231,6 +247,23 @@ async function main(argv: string[]) {
     case "import": {
       const { positionals } = args(rest, {});
       return print(await runs.importRun(store, { source: need(positionals[0], "Source folder"), campaign: need(positionals[1], "Campaign"), version: need(positionals[2], "Version") }));
+    }
+    case "inspect": {
+      const { values, positionals } = args(rest, { json: { type: "boolean" } });
+      need(positionals[0], "File or folder");
+      const found = await inspect(store, positionals.map((p) => path.resolve(expandHome(p))));
+      return values.json ? printJson(found) : console.log(describeInspection(found).join("\n"));
+    }
+    case "archive": {
+      const { values, positionals } = args(rest, { campaign: { type: "string" }, together: { type: "boolean" }, title: { type: "string" } });
+      need(positionals[0], "File or folder");
+      const done = await archive(store, {
+        campaign: need(values.campaign, "--campaign"), files: positionals.map((p) => path.resolve(expandHome(p))), together: values.together, title: values.title,
+        // An agent's command is cut off after a while; stopping in time leaves nothing half done.
+        maxMs: process.stdout.isTTY ? undefined : 60_000,
+        onLine: (line) => console.log(line),
+      });
+      return console.log(done.lines.at(-1));
     }
     case "edit": {
       const { values, positionals } = args(rest, { stop: { type: "boolean" } });
@@ -325,6 +358,49 @@ async function main(argv: string[]) {
         return;
       }
       throw new UserError(`Unknown sfx subcommand: ${sub ?? "(none)"} (scan | list | check)\n\n${HELP}`);
+    }
+    case "usage": {
+      const { values } = args(rest, { campaign: { type: "string" }, json: { type: "boolean" } });
+      const campaign = values.campaign === undefined ? null : parseCampaign(values.campaign).campaign;
+      const turns = readUsage(store).filter((e) => !campaign || e.projects.includes(campaign));
+      const clips = readClips(store).filter((c) => !campaign || c.project === campaign);
+      const agents = Object.fromEntries((["claude", "codex"] as const).map((a) => [a, sumUsage(turns.filter((e) => e.agent === a))]));
+      if (values.json) return printJson({ agents, clips });
+      for (const [name, s] of Object.entries(agents)) {
+        console.log(`${name.padEnd(8)} ${String(s.messages).padStart(5)} messages · ${s.input.toLocaleString("en")} tokens in (${s.cached.toLocaleString("en")} cached) · ${s.output.toLocaleString("en")} out${s.cost_usd === null ? "" : ` · ≈ $${s.cost_usd.toFixed(2)} at API prices`}`);
+      }
+      for (const r of clips) console.log(`${`${r.project}/${r.version ?? "(no version)"}`.padEnd(44)} ${[r.model, r.credits != null && `${r.credits} credits`, r.tokens != null && `${r.tokens} tokens`, r.cost_usd != null && `$${r.cost_usd}`].filter(Boolean).join(" · ")}`);
+      console.log("Agents: only messages sent in the Studio's chat are counted.");
+      return;
+    }
+    case "higgsfield": {
+      const [sub, ...more] = rest;
+      const { values, positionals } = args(more, { campaign: { type: "string" }, version: { type: "string" } });
+      if (sub === undefined || sub === "status") {
+        const a = await higgsfield.account();
+        console.log({
+          missing: `Not installed. Run: ${higgsfield.INSTALL}`,
+          "signed-out": `Not signed in. Run: ${higgsfield.SIGN_IN}`,
+          workspace: `Choose which workspace pays:\n${a.state === "workspace" ? a.workspaces.map((w) => `  higgsfield workspace set ${w.id}   # ${w.name}`).join("\n") : ""}`,
+          error: a.state === "error" ? a.message : "",
+          ready: a.state === "ready" ? `Connected · ${a.credits ?? "?"} credits${a.plan ? ` · ${a.plan}` : ""}` : "",
+        }[a.state]);
+        if (a.state !== "ready") process.exitCode = 1;
+        return;
+      }
+      if (sub === "models") return (await higgsfield.models()).forEach((m) => console.log(`${m.type.padEnd(6)} ${m.job_type.padEnd(34)} ${m.display_name}`));
+      if (sub === "model") {
+        const m = await higgsfield.model(need(positionals[0], "Model"));
+        console.log(`${m.display_name} (${m.type})`);
+        for (const f of fieldsOf(m)) console.log(`  ${f.name.padEnd(20)} ${f.options.join("|") || f.kind}${f.initial ? `   default ${f.initial}` : ""}${f.required ? "   required" : ""}`);
+        return;
+      }
+      if (sub === "recent") {
+        for (const j of await higgsfield.recent(store)) console.log(`${j.id} ${j.status.padEnd(11)} ${j.model.padEnd(24)} ${j.href ? `saved ${j.href.slice(3)}` : j.prompt.replace(/\s+/g, " ").slice(0, 60)}`);
+        return;
+      }
+      if (sub === "save") return print(await higgsfield.save(store, { job: need(positionals[0], "Job id"), campaign: need(values.campaign, "--campaign"), version: values.version }));
+      throw new UserError(`Unknown higgsfield subcommand: ${sub} (status | models | model | recent | save). Generating is done in the Studio, on /higgsfield.`);
     }
     case "setup": {
       const { values, positionals } = args(rest, { "no-hyperframes-skill": { type: "boolean" }, force: { type: "boolean" } });

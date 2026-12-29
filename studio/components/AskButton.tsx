@@ -1,11 +1,20 @@
 "use client";
 import { useEffect, useState } from "react";
-import { isMac, openAsk } from "./agent-client";
+import { isMac, openAsk, openImport } from "./agent-client";
 
 /** Opens the popup that asks what to make. */
 export function AskButton({ children, ...rest }: React.ComponentProps<"button">) {
   return (
     <button type="button" {...rest} onClick={openAsk}>
+      {children}
+    </button>
+  );
+}
+
+/** Opens the popup that takes in finished work. */
+export function ImportButton({ children, ...rest }: React.ComponentProps<"button">) {
+  return (
+    <button type="button" {...rest} onClick={openImport}>
       {children}
     </button>
   );

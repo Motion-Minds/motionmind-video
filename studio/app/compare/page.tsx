@@ -30,6 +30,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         ...(reg?.params.prompt ? { Prompt: reg.params.prompt } : {}),
         ...(reg?.params.seed != null ? { Seed: String(reg.params.seed) } : {}),
         ...(reg?.params.cost_usd != null ? { Cost: `$${reg.params.cost_usd}` } : {}),
+        ...(reg?.params.credits != null ? { Credits: String(reg.params.credits) } : {}),
+        ...(reg?.params.tokens != null ? { Tokens: String(reg.params.tokens) } : {}),
         Concept: reg?.params.concept_name ?? "—",
         Hook: reg?.params.hook_copy ?? "—",
         CTA: reg?.params.cta_copy ?? "—",

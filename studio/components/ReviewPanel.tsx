@@ -3,9 +3,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { addReviewComment, resolveReviewComment, setReviewVerdict, type ActionState } from "@/app/actions";
 import type { Review, ReviewComment } from "@/core/review";
 import { timecode } from "@/core/timecode";
+import { recall, remember, REVIEWER_KEY } from "./agent-client";
 import { ShortcutHelp, useVideoShortcuts, videoActions } from "./VideoShortcuts";
-
-const NAME_KEY = "motionmind.reviewer";
 
 function Target({ brand, campaign, version }: { brand: string; campaign: string; version: string }) {
   return (
@@ -71,7 +70,7 @@ export function ReviewPanel(props: { brand: string; campaign: string; version: s
     if (verdictState?.ok) setConfirmApprove(false);
   }, [verdictState]);
 
-  useEffect(() => setName(localStorage.getItem(NAME_KEY) ?? ""), []);
+  useEffect(() => setName(recall(REVIEWER_KEY) ?? ""), []);
   useEffect(() => {
     const video = videoId ? (document.getElementById(videoId) as HTMLVideoElement | null) : null;
     if (!video) return;
@@ -96,7 +95,7 @@ export function ReviewPanel(props: { brand: string; campaign: string; version: s
   };
   const rememberName = (v: string) => {
     setName(v);
-    localStorage.setItem(NAME_KEY, v);
+    remember(REVIEWER_KEY, v);
   };
 
   const order = (c: ReviewComment) => c.at_s ?? Number.POSITIVE_INFINITY;

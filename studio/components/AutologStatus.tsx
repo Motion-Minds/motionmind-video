@@ -35,7 +35,7 @@ export function AutologBadge({ initial }: { initial: Payload }) {
   return (
     <div data-tour="autolog" className={`autolog ${s.running ? "on" : "off"}`} title={s.running ? `Running since ${new Date(s.since).toLocaleString()}` : START_HINT}>
       <span className="autolog-dot" aria-hidden />
-      <span>
+      <span className="side-text">
         <b>{s.running ? "Autolog on" : "Autolog off"}</b>
         <span className="muted small">
           {s.running ? `${s.tracked} tracked project${s.tracked === 1 ? "" : "s"}` : "New renders are not being logged"}

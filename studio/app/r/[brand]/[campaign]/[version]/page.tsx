@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AskAgent } from "@/components/AskAgent";
 import { EditForm, LogForm, LogImagesForm, PromoteForm, RenderForm } from "@/components/ActionForms";
 import { Markdown } from "@/components/Markdown";
+import { ContinueIn } from "@/components/ContinueIn";
 import { CopyPrompt } from "@/components/CopyPrompt";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { SafeZoneVideo } from "@/components/SafeZoneVideo";
@@ -10,10 +11,15 @@ import { StagePill } from "@/components/StagePill";
 import { Term } from "@/components/Term";
 import { GLOSSARY } from "@/lib/glossary";
 import { qaIssues } from "@/core/qa";
+import { readUsage, sumUsage } from "@/core/usage";
+import { usageLine } from "@/lib/usage";
 import { CATEGORIES } from "@/lib/categories";
+import { continueProps } from "@/lib/continue-props";
 import { versionPrompts } from "@/lib/agent-prompts";
 import { reviewNotes, type Ask } from "@/lib/prompts";
-import { aspectOf, getCampaign, getRun, mediaUrl, readText } from "@/lib/hub";
+import { originallyMade } from "@/core/archive";
+import { stamp } from "@/core/store";
+import { aspectOf, getCampaign, getRun, mediaUrl, readText, store } from "@/lib/hub";
 import { renderKey, renderStartedAt } from "@/lib/renders";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +35,8 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
   const category = CATEGORIES.find((c) => c.id === run.kind) ?? null;
   const breakdown = readText(run.breakdown);
   const docs = run.docs.map((d) => ({ path: d, text: readText(d) ?? "" }));
+  const used = readUsage(store).filter((e) => e.versions.includes(`${brand}/${campaign}/${version}`));
+  const shared = used.some((e) => e.versions.length > 1);
   const facts: [React.ReactNode, React.ReactNode][] = reg
     ? [
         ["ID", <span className="mono">{reg.run_id}</span>],
@@ -40,15 +48,23 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
         ["Prompt", reg.params.prompt ? <span style={{ whiteSpace: "pre-wrap" }}>{reg.params.prompt}</span> : null],
         ["Seed", reg.params.seed != null ? <span className="mono">{reg.params.seed}</span> : null],
         ["Cost", reg.params.cost_usd != null ? `$${reg.params.cost_usd}` : null],
+        ["Credits", reg.params.credits],
+        ["Tokens", reg.params.tokens?.toLocaleString("en")],
+        ...[["Claude Code", "claude"], ["Codex", "codex"]].map(([label, id]): [string, React.ReactNode] => {
+          const mine = used.filter((e) => e.agent === id);
+          return [label, mine.length ? <Link href="/usage">{usageLine(sumUsage(mine))}</Link> : null];
+        }),
+        ["", shared ? <span className="small">Includes messages that made more than one version.</span> : null],
         ["Concept", reg.params.concept_name],
         ["Hook", reg.params.hook_copy],
         ["CTA", reg.params.cta_copy],
         [<Term key="s" k="safeArea">Safe area</Term>, reg.params.safe_area],
         ["Color logic", reg.params.color_logic],
         ["Font", Array.isArray(reg.params.fonts) ? reg.params.fonts.join(", ") : reg.params.fonts],
-        ["Source", reg.source && reg.source.kind !== "hub" ? <span className="mono small">{reg.source.kind} · {reg.source.file ?? reg.source.dir}</span> : null],
+        ["Source", reg.source && reg.source.kind !== "hub" ? <span className="mono small">{reg.source.file ?? reg.source.dir ? `${reg.source.kind} · ${reg.source.file ?? reg.source.dir}` : "added in the Studio"}</span> : null],
         ["Composition", typeof reg.params.composition === "string" ? `${reg.params.composition}${reg.params.scenes ? ` · ${reg.params.scenes} scenes` : ""}` : null],
         ["Variables", reg.params.variables ? <span className="mono small">{JSON.stringify(reg.params.variables)}</span> : null],
+        ["Made", originallyMade(reg) ? stamp(new Date(originallyMade(reg)!)) : null],
         ["Logged", reg.created_at],
         ["SHA-256", <span className="mono small">{(reg.hashes?.mp4_sha256 ?? reg.hashes?.images_sha256)?.slice(0, 16) ?? "—"}</span>],
         ["Notes", reg.notes],
@@ -61,6 +77,11 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
   // An empty version can only be built when it has a project; one with output is where the next version starts.
   const project = `${brand}/${campaign}`;
   const ask: Ask | null = run.kind !== "empty" ? { kind: "next", campaign: project, next, from: version } : run.hyperframes ? { kind: "build", campaign: project, version } : null;
+
+  const goOn = continueProps({
+    campaign: project, version, path: store.path(run.dir), title: reg?.title, breakdown, notes,
+    about: [["Format", aspect], ["Length", m?.duration_s ? `${m.duration_s} s` : null], ["Images", isImages ? m?.images : null], ["Stage", reg?.stage], ["Concept", reg?.params.concept_name], ["Hook", reg?.params.hook_copy], ["CTA", reg?.params.cta_copy], ["Made with", reg?.params.model], ["Prompt", reg?.params.prompt], ["Notes", reg?.notes]],
+  });
 
   return (
     <>
@@ -87,6 +108,7 @@ export default async function RunPage({ params }: { params: Promise<{ brand: str
               Compare
             </Link>
           )}
+          {goOn && <ContinueIn {...goOn} />}
         </div>
       </div>
 

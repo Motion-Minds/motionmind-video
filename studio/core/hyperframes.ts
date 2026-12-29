@@ -161,6 +161,14 @@ export function copyProject(from: string, to: string) {
   fs.cpSync(from, to, { recursive: true, filter: (src) => src === from || !Object.hasOwn(HF_SKIP, path.basename(src)) });
 }
 
+/** Bytes that copyProject would write. */
+export const projectSize = (dir: string): number =>
+  fs.readdirSync(dir, { withFileTypes: true }).reduce((sum, e) => {
+    const abs = path.join(dir, e.name);
+    if (Object.hasOwn(HF_SKIP, e.name)) return sum;
+    return sum + (e.isDirectory() ? projectSize(abs) : e.isFile() ? fs.statSync(abs).size : 0);
+  }, 0);
+
 export async function init(runDir: string, resolution: string) {
   const res = await runNpx(["-y", `hyperframes@${HF_VERSION}`, "init", "src", "--example", "blank", "--resolution", resolution, "--non-interactive", "--skip-skills"],
     { cwd: runDir, env: env() }).then((r) => ({ ok: true, out: `${r.stdout}${r.stderr}` }), (e) => ({ ok: false, out: `${e.stdout ?? ""}${e.stderr ?? ""}` || e.message }));

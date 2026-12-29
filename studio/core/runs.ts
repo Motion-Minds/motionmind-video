@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readSidecar } from "./generation.ts";
 import * as hf from "./hyperframes.ts";
-import { aspectOf, contactSheet, probe, probeImage, sha256 } from "./media.ts";
+import { aspectOf, contactSheet, copyShared, probe, probeImage, sha256 } from "./media.ts";
 import { qaIssues } from "./qa.ts";
 import {
   defaultRunId, expandHome, isDir, isFile, listDirs, nextVersionNumber, packageDir, parseCampaign, stamp, Store, VERSION, UserError,
@@ -252,6 +252,8 @@ export interface LogOptions {
   version?: string;
   /** Suffix for an auto-numbered version, e.g. "render" → v4-render-1029-1430. */
   slug?: string;
+  /** The whole suffix of an auto-numbered version, e.g. "opening" → v4-opening. */
+  name?: string;
   /** Project folder to snapshot into the run's src/ (HyperFrames parameters are read from it). */
   src?: string | null;
   title?: string;
@@ -334,12 +336,11 @@ async function recordVideo(store: Store, opts: LogOptions, claim: { dir: string 
       version = opts.version;
       runDir = claimRunDir(store, campaign, version);
     } else {
-      ({ version, runDir } = claimNextRunDir(store, campaign, `${opts.slug ?? "log"}-${slugTime(mtime)}`));
+      ({ version, runDir } = claimNextRunDir(store, campaign, opts.name ?? `${opts.slug ?? "log"}-${slugTime(mtime)}`));
     }
     claim.dir = runDir;
     video = path.join(runDir, "video.mp4");
-    // A copy-on-write clone where the filesystem supports it (APFS, btrfs, XFS): no second copy on disk.
-    fs.copyFileSync(videoIn, video, fs.constants.COPYFILE_FICLONE);
+    await copyShared(videoIn, video);
     if (opts.src) {
       const src = path.resolve(expandHome(opts.src));
       hf.copyProject(src, path.join(runDir, "src"));
@@ -436,12 +437,18 @@ export interface LogImagesOptions {
   campaign: string;
   /** A run folder of this campaign (logged in place), another folder (its top-level images are copied), or one image. */
   source: string;
+  /** The images themselves, in order, when they are not simply everything in one folder; `source` is then the first. */
+  files?: string[];
   version?: string;
+  /** The suffix of an auto-numbered version. */
+  name?: string;
   title?: string;
   stage?: Stage;
   runId?: string;
   params?: Record<string, unknown>;
   notes?: string;
+  /** Where the images come from, when `source` is only a temporary copy. */
+  origin?: RunSource;
 }
 
 /** Log an image deliverable as a run: same registry, stages and promote rules as video; no loudness QA. */
@@ -462,7 +469,8 @@ async function recordImages(store: Store, opts: LogImagesOptions, claim: { dir: 
   const campaignRuns = store.campaignDir(campaign) + path.sep + "runs" + path.sep;
   const inPlace = isDir(src) && src.startsWith(campaignRuns) && !src.slice(campaignRuns.length).includes(path.sep);
   let files: string[];
-  if (isDir(src)) {
+  if (opts.files) files = opts.files;
+  else if (isDir(src)) {
     if (fs.readdirSync(src).some((n) => /\.mp4$/i.test(n))) throw new UserError(`${src} contains a video; log the .mp4 file instead.`);
     files = imagesIn(src).map((n) => path.join(src, n));
   } else if (isFile(src) && isImageDeliverable(path.basename(src))) files = [src];
@@ -481,13 +489,17 @@ async function recordImages(store: Store, opts: LogImagesOptions, claim: { dir: 
   } else {
     if (src.startsWith(store.path("projects") + path.sep)) throw new UserError(`'${src}' belongs to another campaign or is not a run folder; log it from its own campaign.`);
     const mtime = fs.statSync(src).mtime;
-    ({ version, runDir } = opts.version ? { version: opts.version, runDir: claimRunDir(store, campaign, opts.version) } : claimNextRunDir(store, campaign, `images-${slugTime(mtime)}`));
+    ({ version, runDir } = opts.version ? { version: opts.version, runDir: claimRunDir(store, campaign, opts.version) } : claimNextRunDir(store, campaign, opts.name ?? `images-${slugTime(mtime)}`));
     claim.dir = runDir;
-    files = files.map((f) => {
-      const dest = path.join(runDir, path.basename(f));
-      fs.copyFileSync(f, dest, fs.constants.COPYFILE_FICLONE);
-      return dest;
-    });
+    const copies: string[] = [];
+    for (const f of files) {
+      // Images from different folders can have the same name.
+      let dest = path.join(runDir, path.basename(f));
+      for (let n = 2; fs.existsSync(dest); n++) dest = path.join(runDir, `${path.basename(f, path.extname(f))}-${n}${path.extname(f)}`);
+      await copyShared(f, dest);
+      copies.push(dest);
+    }
+    files = copies;
   }
 
   // The deliverable's format is the most common ratio, so a wide preview strip next to 4:5 slides does not set it.
@@ -499,7 +511,7 @@ async function recordImages(store: Store, opts: LogImagesOptions, claim: { dir: 
   const runRel = store.rel(runDir);
   const perFile = await Promise.all(files.map(sha256));
   // One image can carry a <file>.gen.json like a video; a set has no single prompt, so a folder takes flags only.
-  const generation = isFile(src) ? readSidecar(src) : { params: {}, warnings: [] };
+  const generation = isFile(src) && files.length === 1 ? readSidecar(src) : { params: {}, warnings: [] };
   const entry: Omit<RegistryRun, "run_id"> = {
     project: campaign,
     version,
@@ -520,7 +532,7 @@ async function recordImages(store: Store, opts: LogImagesOptions, claim: { dir: 
       size_mb: Math.round(files.reduce((n, f) => n + fs.statSync(f).size, 0) / 10485.76) / 100,
     },
     hashes: { images_sha256: createHash("sha256").update(perFile.join("\n")).digest("hex") },
-    source: inPlace ? { kind: "hub" } : { kind: "file", dir: isDir(src) ? src : null, file: isDir(src) ? null : src },
+    source: opts.origin ?? (inPlace ? { kind: "hub" } : { kind: "file", dir: isDir(src) ? src : null, file: isDir(src) ? null : src }),
     notes: opts.notes ?? "",
   };
 

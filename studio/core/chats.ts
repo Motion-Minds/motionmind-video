@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import { AGENT_IDS, type AgentId } from "./agent.ts";
 import { isUploadName } from "./uploads.ts";
+import type { TurnUsage } from "./usage.ts";
 import { UserError, writeAtomic, type Store } from "./store.ts";
 
 export const ITEM_KINDS = ["user", "agent", "tool", "error", "note"] as const;
@@ -17,6 +18,8 @@ export interface ChatItem {
   status?: "running" | "done" | "failed" | "refused";
   /** The user's only: names in shared/uploads/. */
   files?: string[];
+  /** On the last answer to a message: what that message used. */
+  usage?: TurnUsage;
 }
 
 export interface SavedChat {
@@ -61,6 +64,11 @@ export function saveChat(store: Store, chat: SavedChat) {
   writeAtomic(file, `${JSON.stringify(chat, null, 1)}\n`);
 }
 
+function usageOf(u: TurnUsage | undefined): { usage?: TurnUsage } {
+  if (!u || ![u.input, u.cached, u.output].every(Number.isFinite)) return {};
+  return { usage: { model: typeof u.model === "string" ? u.model : null, input: u.input, cached: u.cached, output: u.output, cost_usd: Number.isFinite(u.cost_usd) ? u.cost_usd : null } };
+}
+
 function parse(id: string, text: string): SavedChat | null {
   let c: Partial<SavedChat> | null;
   try {
@@ -73,7 +81,7 @@ function parse(id: string, text: string): SavedChat | null {
   const items = c.items
     .filter((i) => i && ITEM_KINDS.includes(i.kind) && typeof i.text === "string")
     // The Studio was stopped in the middle of it.
-    .map((i, n): ChatItem => ({ id: n + 1, kind: i.kind, text: i.text, ...(i.kind === "tool" ? { status: i.status === "running" ? "failed" : i.status } : {}), ...(i.kind === "user" && Array.isArray(i.files) ? { files: i.files.filter(isUploadName) } : {}) }));
+    .map((i, n): ChatItem => ({ id: n + 1, kind: i.kind, text: i.text, ...(i.kind === "tool" ? { status: i.status === "running" ? "failed" : i.status } : {}), ...(i.kind === "user" && Array.isArray(i.files) ? { files: i.files.filter(isUploadName) } : {}), ...(i.kind === "agent" ? usageOf(i.usage) : {}) }));
   const date = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : new Date(0).toISOString());
   return {
     id,

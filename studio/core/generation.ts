@@ -1,4 +1,4 @@
-// How an AI-generated clip was made (model, prompt, seed, cost), kept in the run's params so versions can be compared.
+// How an AI-generated clip was made (model, prompt, seed, cost, credits, tokens), kept in the run's params so versions can be compared.
 // Comes from `motionmind log` flags, the Studio's log form, or a <file>.gen.json written next to the output, which is
 // how a generation script passes it to autolog.
 import fs from "node:fs";
@@ -11,16 +11,21 @@ export interface GenerationParams {
   /** Kept as text: many tools use 64-bit seeds, which a JSON number cannot hold exactly. */
   seed?: string;
   cost_usd?: number;
+  /** Credits of the service that made it, for tools that charge those instead of dollars. */
+  credits?: number;
+  tokens?: number;
 }
 
-export const GENERATION_KEYS = ["model", "prompt", "seed", "cost_usd"] as const;
+export const GENERATION_KEYS = ["model", "prompt", "seed", "cost_usd", "credits", "tokens"] as const;
 type Key = (typeof GENERATION_KEYS)[number];
 
 function parseValue(key: Key, value: unknown): string | number {
-  if (key === "cost_usd") {
+  if (key === "cost_usd" || key === "credits" || key === "tokens") {
     const n = typeof value === "string" && value.trim() ? Number(value) : value;
-    if (typeof n !== "number" || !Number.isFinite(n) || n < 0) throw new UserError(`Cost must be a number of US dollars, 0 or more (e.g. 0.35): '${value}'`);
-    return n;
+    const bad = typeof n !== "number" || !Number.isFinite(n) || n < 0;
+    if (key !== "cost_usd" && bad) throw new UserError(`${key === "credits" ? "Credits" : "Tokens"} must be a number, 0 or more: '${value}'`);
+    if (bad) throw new UserError(`Cost must be a number of US dollars, 0 or more (e.g. 0.35): '${value}'`);
+    return n as number;
   }
   if (key === "seed") {
     if (typeof value === "number" && Number.isInteger(value) && !Number.isSafeInteger(value)) {

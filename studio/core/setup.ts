@@ -60,6 +60,7 @@ node_modules/
 .waveform-cache/
 .registry.lock
 .registry.lock.stale
+.usage.jsonl
 `;
 
 export interface SetupOptions {
