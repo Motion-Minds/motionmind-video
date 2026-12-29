@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Make AI videos and images with your Higgsfield subscription.** The new **Higgsfield** page in the Studio shows your credits, lets you
+  pick a model and its settings, and says what a generation costs before you press **Generate**. The result is saved as the campaign's
+  next version, with its model, prompt and seed. It works through Higgsfield's own CLI (`npm install -g @higgsfield/cli`, then
+  `higgsfield auth login`); no API key is needed.
+- **Keep what you already made.** The page lists your latest generations, also those from higgsfield.ai or an agent's connector. Save one
+  as a version for free, or **Animate** an image into a video.
+- **Your agent prepares, you decide.** The agent in the chat answers with a link that fills in the form. It has no command that spends
+  credits: `motionmind higgsfield` only shows the connection, models and results, and saves finished ones.
+- **See what everything uses.** Under each answer in the chat stands how many tokens the message took, and with Claude Code what that would
+  cost at API prices (with a subscription you do not pay it). A version's page shows the total that went into it, a project's page has
+  its own total and history, and the new **Usage** page and `motionmind usage` add it all up. Clips from Higgsfield are saved with the credits they really cost. For other tools, record
+  `--credits` or `--tokens` when logging, or put them in the `.gen.json` file.
+- **A menu that fits a narrow window.** On a phone or in a portrait window the menu is a strip of icons at the side. The button at its top
+  opens it with all the names; choosing something, Esc or a click beside it closes it again.
+- **Settings in one place.** The new **Settings** page has your name in reviews, which agent to use, what it may do and the language it
+  answers in when the Studio writes the message, whether your agents and Higgsfield are connected, the sound library, the folders
+  MotionMind must never write in, and what is installed on this computer.
+- **Import what you already made.** Drop finished videos and images on the new **Import** window, or paste a folder. Your agent looks what
+  is there, skips duplicates and copies the rest into campaigns as archived versions, with their original date and location. The originals
+  stay as they are. In a terminal: `motionmind inspect` and `motionmind archive`.
+- **Continue in your own agent.** A campaign and a version have a **Continue in …** button that copies one command: paste it in a terminal and
+  Claude Code, Codex, Gemini or OpenCode starts in the workspace and knows what you are working on. The arrow beside it also has a text for
+  ChatGPT and other chats, and **Copy path**.
+
+### Fixed
+
+- On a Mac, saving a video or image as a version no longer takes room for a second copy when it is on the same disk.
+
 ## 0.5.12
 
 The Studio starts with your agent: say what you want, answer it in one click, and follow the result. Twelve new features since

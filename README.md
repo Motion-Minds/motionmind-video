@@ -35,6 +35,13 @@ installed on your computer. <a href="#chat-with-your-agent-in-the-studio">How it
 
 ### Also new
 
+- 🪄 **Higgsfield.** Make AI videos and images with your own subscription: see the price, press **Generate**, and the result
+  is saved as a version. [How it works](#higgsfield)
+- 📥 **Import.** Drop in videos and images you finished elsewhere; your agent sorts them into campaigns.
+  [How it works](#import-what-you-already-made)
+- ↗️ **Continue in …** Copy one command and go on with a version in Claude Code, Codex, Gemini CLI or OpenCode.
+- 📊 **Usage.** Tokens, credits and cost, for everything and for each project.
+- ⚙️ **Settings.** Your agent, its language, connections, sound library and protected folders on one page.
 - 📎 **Attachments.** Paste, drop or pick images, video, audio, fonts and documents. Videos come with a sheet of their
   frames, so the agent can see what is in them.
 - 🕘 **Chat history.** Every chat is saved in your workspace. Reopen one after a restart and carry on where you
@@ -66,12 +73,13 @@ MotionMind gives the agent a **production process** and gives you a **record of 
 | | Part | What it does |
 |---|---|---|
 | 🧠 | **`motionmind` skill** | Four-gate workflow, HyperFrames rules, motion and sound guidance, QA checklist, screen-demo kit. Works with any agent that reads `SKILL.md`. |
-| ⌨️ | **`motionmind` CLI** | `setup`, `init`, `render`, `log`, `promote`, `review`, `track`, `compare`, `music`, `sfx`, `doctor`. The agent calls it; you can too. |
+| ⌨️ | **`motionmind` CLI** | `setup`, `init`, `render`, `log`, `promote`, `review`, `track`, `compare`, `inspect`, `archive`, `usage`, `higgsfield`, `music`, `sfx`, `doctor`. The agent calls it; you can too. |
 | 🖥️ | **Studio** (`motionmind ui`) | Dashboard at `127.0.0.1:4310`: every version with player, 4:5 safe-area overlay, contact sheet, LUFS and QA status, parameters, stages, review comments and verdicts, compare, copy-as-prompt for your agent, docs. |
 | 🗨️ | **Agent chat** | Brief, revise and ask from the Studio, with your own Claude Code or Codex. Knows which version is open, takes attachments, keeps its history. |
 | 💬 | **Review** | Comments pinned to a moment in the video, resolve, **Approve / Request changes**; stored next to the version and read by the agent with `motionmind review`. |
 | 🖼️ | **Image deliverables** | Carousels, covers and thumbnails are versions too: `motionmind log <folder>` records count, size, aspect ratio and checksum, with the same stages and promote. |
 | 🎵 | **Music bed** | `motionmind music`: deterministic, sample-free 120 BPM beds with sections (tense, calm, groove, lift, outro), bells and ducking. |
+| 🪄 | **Higgsfield** | Make AI videos and images with your own Higgsfield subscription from the Studio: see the price, press **Generate**, and the result becomes a version. Finished generations can be saved for free with `motionmind higgsfield save`. |
 | 🔊 | **Starter SFX** | 22 CC0 sounds (clicks, pops, chimes, whooshes, risers, impacts) built in; plug in your own library any time. `motionmind sfx check` compares your sound plan with the video: missing, late, too loud or too quiet. For more, add [motionmind-sfx](https://github.com/Motion-Minds/motionmind-sfx). |
 | 📡 | **Tracking** | Already working in HyperFrames Studio or another editor? `motionmind track` logs every render or export as a version. |
 
@@ -280,6 +288,38 @@ Studio. *Read only* ignores the rule. Delete the file to undo it.
 
 Using another agent? Every prompt in the Studio can be copied into it.
 
+### Continue in your own agent
+
+**Continue in …** on a campaign or a version copies one command. Paste it in a terminal: Claude Code, Codex, Gemini CLI or
+OpenCode opens in the workspace, reads where the project stands, and waits for what you want. The arrow beside it lists the
+other agents on your computer, a summary to paste into ChatGPT or another chat, and **Copy path**. The Studio only copies; it
+never opens a terminal. Choose the agent, and the language it answers in, under **Settings**.
+
+### Import what you already made
+
+Click **Import**, drop finished videos and images on it, or paste the path of a folder. Your agent looks at what is there, skips
+duplicates and copies the rest into campaigns as **archived** versions, with their original date and location. The originals stay
+where they are. In a terminal, `motionmind inspect` shows what is there and `motionmind archive` copies it in.
+
+### Higgsfield
+
+The **Higgsfield** page makes AI videos and images with your own Higgsfield subscription, through its official CLI:
+
+```bash
+npm install -g @higgsfield/cli
+higgsfield auth login
+```
+
+Pick a model, see what it costs in credits, and press **Generate**. The result becomes the campaign's next version, with its
+model, prompt, seed and credits. Generations you already have can be saved as a version for free. Your agent can fill in the
+form for you, but MotionMind gives it no command that spends credits: that takes your click.
+
+### Usage
+
+Every answer in the chat shows the tokens it took. A version and a campaign show their own totals, and the **Usage** page adds up
+all chats and AI clips. With Claude Code you also see what the tokens would cost at API prices; with a subscription you do not pay
+that amount. Only agents started from the Studio are counted, not sessions in your own terminal.
+
 ### Take the tour
 
 **Take the tour** in the sidebar walks through asking for a video, briefing an agent, review, stages and Compare on your own
@@ -350,7 +390,7 @@ For automatic logging, have your generation script write `clip.gen.json` before 
 { "model": "veo-3", "prompt": "Slow push-in on a coffee cup", "seed": "42", "cost_usd": 0.35 }
 ```
 
-All fields are optional. Put long seeds in quotes: JSON numbers lose digits above 2^53.
+All fields are optional; `credits` and `tokens` work too. Put long seeds in quotes: JSON numbers lose digits above 2^53.
 
 ## Install
 
@@ -425,14 +465,17 @@ one-liner and the Claude Code plugin route.
 | `motionmind ui [--port] [--no-watch]` | Studio + autolog for tracked projects |
 | `motionmind init b/c v1-slug --engine hyperframes [--resolution portrait\|landscape\|square]` | new version folder with a pinned HyperFrames project and brand assets |
 | `motionmind import <dir> b/c v1-slug` | copy an existing HyperFrames project into a new version |
+| `motionmind inspect <file\|folder>…` · `archive <file\|folder>… --campaign b/c [--together]` | bring in work you finished elsewhere: see what is there, then copy it in as archived versions with its original date and location. Duplicates are skipped, originals stay |
 | `motionmind edit b/c [version] [--stop]` | open HyperFrames Studio on a version (or the tracked project); locks it for agents |
 | `motionmind render b/c [version] [--force]` | render with the pinned CLI, make the contact sheet, measure, update the record; production/archived versions need `--force` |
-| `motionmind log <video> --campaign b/c [--param k=v] [--metric k=n] [--stage staging\|production\|archived] [--force]` | record any video as a version; stage defaults to `staging`. AI-generated: `--model`, `--prompt`/`--prompt-file`, `--seed`, `--cost` |
+| `motionmind log <video> --campaign b/c [--param k=v] [--metric k=n] [--stage staging\|production\|archived] [--force]` | record any video as a version; stage defaults to `staging`. AI-generated: `--model`, `--prompt`/`--prompt-file`, `--seed`, `--cost`, `--credits`, `--tokens` |
 | `motionmind log <image\|folder> --campaign b/c [--title …] [--stage …]` | record an image deliverable (carousel, cover, thumbnail) as a version: a run folder is logged in place, other folders are copied; same stages and promote, no loudness QA |
 | `motionmind track <dir> --campaign b/c [--backfill]` · `untrack` · `tracked` · `watch [--once]` | autolog renders of a project you edit elsewhere |
 | `motionmind promote <run_id> --stage production\|staging\|archived [--force] [--campaign b/c]` · `list [--json]` · `compare <a> <b> [--campaign b/c] [--json]` | registry operations; production requires passing QA |
 | `motionmind review b/c <version> [--comment "…" --at <s>] [--resolve <id>] [--approve\|--request-changes --note "…"]` | the version's review: comments pinned to a video time and a verdict, also left from the Studio version page |
 | `motionmind music --out x.wav --duration 15 --sections "0:tense,2:groove,5:outro"` | deterministic music bed; section numbers are bars (0-based), not seconds |
+| `motionmind higgsfield [models\|model <id>\|recent\|save <job_id> --campaign b/c]` | Higgsfield connection and credits, models, your latest generations; `save` keeps one as a version. Generating is done in the Studio |
+| `motionmind usage [--campaign b/c] [--json]` | tokens used by the agents in the Studio's chat, and credits and cost of AI clips |
 | `motionmind sfx list [--query]` · `sfx scan` | SFX catalogue (built-in CC0 pack, or your library) with each sound's peak and loudness |
 | `motionmind sfx check b/c <version>` | compare the plan (`plan/sfx.md`) with the version's audio clips: missing, late, too loud or too quiet |
 
@@ -493,7 +536,7 @@ there, so a chat counts towards that plan's limits like any other session. Motio
 <summary><b>Can I chat with Gemini CLI, OpenCode or another agent?</b></summary>
 
 Not in the panel yet: it supports Claude Code and Codex. Other agents work from their own terminal or app, in the same
-workspace, and every prompt in the Studio has a copy button.
+workspace, and **Continue in …** on a campaign or version copies the command that starts them there.
 </details>
 
 <details>
@@ -522,7 +565,7 @@ rest.
 <summary><b>I already made videos in HyperFrames Studio, Premiere or CapCut. Can I still use it?</b></summary>
 
 Yes. `motionmind track <folder> --campaign <brand>/<campaign>` records every new render or export; `motionmind log`
-records a single file.
+records a single file. To bring in a pile of finished work at once, use **Import** in the Studio.
 </details>
 
 <details>
@@ -539,7 +582,8 @@ licence recorded.
 The Studio binds to `127.0.0.1`, answers only loopback host names (so a web page cannot reach it through DNS
 rebinding), and accepts form posts only from its own pages. Workspace HTML, SVG and Markdown are shown sandboxed, so a
 file an agent wrote cannot act as the Studio. HyperFrames is run with telemetry off. Your agent, also in the
-chat, sends what it reads (your messages, attachments and workspace files) to its own model provider as usual. Chats and
+chat, sends what it reads (your messages, attachments and workspace files) to its own model provider as usual. If you use
+Higgsfield, your prompts and the pictures you pick go to Higgsfield. Chats and
 attachments are stored only in your workspace, as plain files. See [`SECURITY.md`](https://github.com/Motion-Minds/motionmind-video/blob/main/SECURITY.md).
 </details>
 

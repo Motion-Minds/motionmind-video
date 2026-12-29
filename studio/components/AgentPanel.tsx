@@ -10,9 +10,10 @@ import { copyText } from "@/lib/clipboard";
 import { ProjectLinks } from "./AgentBox";
 import { AnswerVersions } from "./AnswerVersions";
 import { AgentSelect, LABELS, SignInHelp, Signed } from "./AgentStatus";
-import { AGENT_KEY, besidePage, checkSignIn, chooseAgent, HINTS, isMac, MODE_KEY, onOpenAgent, onOpenAsk, openAgent, openAsk, postAgent, publishAgentSince, recall, remember, useElapsed, useSignIn, type InstalledAgent } from "./agent-client";
+import { AGENT_KEY, besidePage, checkSignIn, chooseAgent, HINTS, isMac, LANGUAGE_KEY, MODE_KEY, onOpenAgent, onOpenAsk, openAgent, openAsk, postAgent, publishAgentSince, recall, remember, useElapsed, useSignIn, type InstalledAgent } from "./agent-client";
+import { usageLine } from "@/lib/usage";
 import { shortName, shortVersion, type Project } from "@/lib/projects";
-import { askMessage, chatStarters, FORMAT_OPTIONS, projectMessage } from "@/lib/prompts";
+import { askMessage, chatStarters, FORMAT_OPTIONS, importMessage, projectMessage } from "@/lib/prompts";
 import { DraftFiles, pastedFiles, SentFiles, useDrafts } from "./ChatFiles";
 import { ChatHistory } from "./ChatHistory";
 import { Icon } from "./Icon";
@@ -57,6 +58,8 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [screen, setScreen] = useState<"ask" | "chat">("chat");
+  /** The popup is for finished work instead of something new. */
+  const [taking, setTaking] = useState(false);
   const [place, setPlace] = useState<"popup" | "side">("popup");
   /** The agent finished while the window was closed. */
   const [news, setNews] = useState(false);
@@ -72,6 +75,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
   const unavailable = exposed || !agents.length;
   const signIn = useSignIn(!unavailable);
   const asking = screen === "ask";
+  const importing = asking && taking;
   /** Nothing said yet in what this message goes to. */
   const starting = asking || (loaded && !items.length);
   // A new conversation can be with anyone.
@@ -100,13 +104,20 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
   const busy = since !== null || sending;
 
   useEffect(() => {
-    if (recall(MODE_KEY) === "read") setMode("read");
-    setPicked(recall(AGENT_KEY) as AgentId | null);
-    const offAsk = onOpenAsk(() => {
+    // The agent box and the Settings page change these too.
+    const restore = () => {
+      setMode(recall(MODE_KEY) === "read" ? "read" : "edit");
+      setPicked(recall(AGENT_KEY) as AgentId | null);
+    };
+    restore();
+    const offAsk = onOpenAsk((taking) => {
+      setTaking(taking);
+      if (taking) setProject(null);
       setPicking(false);
       setHistory(false);
       setProblem(null);
       setCopied(false);
+      restore();
       setScreen("ask");
       setPlace("popup");
       setOpen(true);
@@ -124,7 +135,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
       setScreen("chat");
       setOpen(true);
       setHistory(false);
-      setPicked(recall(AGENT_KEY) as AgentId | null); // the agent box may have changed it
+      restore();
       // A half-written message is kept; the new text goes below it.
       if (text) setDraft((d) => (d.trim() && d.trim() !== text ? `${d.trim()}\n\n${text}` : text));
     });
@@ -223,7 +234,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
     if (failure) setProblem(failure);
     return !failure;
   };
-  const message = () => askMessage({ kind: "new" }, project ? projectMessage(project, draft) : draft, starting && !project ? format : "");
+  const message = () => importing ? importMessage(draft, recall(LANGUAGE_KEY)) : askMessage({ kind: "new" }, project ? projectMessage(project, draft) : draft, starting && !project ? format : "");
   /** Without an agent on this computer: the same message, for the one they use. */
   const copy = async () => {
     if (!draft.trim()) return input.current?.focus();
@@ -235,6 +246,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
     if (unavailable) return copy();
     const text = draft.trim();
     if ((!text && !drafts.length) || busy || uploading) return;
+    if (importing && mode === "read") return setProblem("The agent may only read now, and importing copies files. Choose “Can edit” below first.");
     pinned.current = true;
     setSending(true);
     if (await post({ action: "send", fresh: asking, text: message(), mode, agent, page: decodeURI(pathname), files: drafts.map((d) => d.file) })) {
@@ -307,7 +319,9 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
   }, [failed]);
   const popupStart = starting && place === "popup";
   const about = project && [shortName(project), project.from && shortVersion(project.from)].filter(Boolean).join(" ");
-  const placeholder = about
+  const placeholder = importing
+    ? "Or paste where it is, e.g. ~/Movies/exports. Add anything the agent should know…"
+    : about
     ? `What should happen with ${about}?`
     : !popupStart
       ? "Write to your agent, or paste or drop files…"
@@ -316,7 +330,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
         : "A 15-second promo for my cafe opening on Saturday…";
   /** The chat without an agent explains how to get one. */
   const off = unavailable && !asking;
-  const title = history ? "Earlier chats" : off ? "Agent" : !starting ? null : place === "popup" ? "What do you want to make?" : pathname.startsWith("/r/") ? "Ask about this version" : "Ask your agent";
+  const title = history ? "Earlier chats" : off ? "Agent" : importing ? "Import what you already made" : !starting ? null : place === "popup" ? "What do you want to make?" : pathname.startsWith("/r/") ? "Ask about this version" : "Ask your agent";
   return (
     <>
       <dialog
@@ -342,7 +356,9 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
           setDropping(false);
           if (unavailable) return;
           setHistory(false);
-          add(e.dataTransfer.files);
+          const folder = [...e.dataTransfer.items].some((i) => i.webkitGetAsEntry()?.isDirectory);
+          if (!folder) add(e.dataTransfer.files);
+          else setProblem("A browser does not tell where a dropped folder is. Paste its path below instead (on a Mac: select it in Finder, then ⌥⌘C).");
           requestAnimationFrame(() => input.current?.focus());
         }}
       >
@@ -429,7 +445,18 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
             <>
               {starting ? (
                 <div className="agent-start">
-                  {place === "side" ? (
+                  {importing ? (
+                    <>
+                      {!unavailable && (
+                        <button type="button" className="import-drop" onClick={() => picker.current?.click()}>
+                          <Icon name="attach" />
+                          <b>Drop videos or images here</b>
+                          <span className="muted small">or click to choose. Up to 10 at a time; for more, paste their folder below.</span>
+                        </button>
+                      )}
+                      <p className="muted small">They are copied into this workspace as archived versions. Your originals stay as they are.</p>
+                    </>
+                  ) : place === "side" ? (
                     <div className="agent-starters">
                       {chatStarters(pathname).map((s) => (
                         <button key={s} type="button" onClick={() => (setDraft(s), write())}>
@@ -455,6 +482,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
                   {items.map((i) => (
                     <Fragment key={i.id}>
                       <Message item={i} />
+                      {i.usage && <div className="muted small">{usageLine(i.usage)}</div>}
                       {answers.has(i.id) && <AnswerVersions text={i.text} onAsk={askAbout} onShow={follow} />}
                     </Fragment>
                   ))}
@@ -547,7 +575,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
                         ))}
                       </select>
                     )}
-                    {popupStart && !project && (
+                    {popupStart && !project && !importing && (
                       <select value={format} aria-label="Format" onChange={(e) => setFormat(e.target.value)}>
                         <option value="">Any format</option>
                         {FORMAT_OPTIONS.map((f) => (
@@ -580,7 +608,7 @@ export function AgentPanel({ agents, exposed, active }: { agents: InstalledAgent
                     {!exposed && "."}
                   </p>
                 )}
-                {popupStart && projects?.length === 0 && <ProjectLinks />}
+                {popupStart && !importing && projects?.length === 0 && <ProjectLinks />}
               </form>
             </>
           )}

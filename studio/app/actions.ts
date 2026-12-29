@@ -2,11 +2,13 @@
 // Mutations call the same core functions as the `motionmind` CLI, so both always behave the same.
 import path from "node:path";
 import { revalidatePath } from "next/cache";
+import { chatExposed } from "@/core/agent";
 import { generationParams } from "@/core/generation";
 import * as review from "@/core/review";
 import * as runs from "@/core/runs";
 import { versionName } from "@/core/naming";
 import { nextVersionNumber, SLUG, VERSION, UserError } from "@/core/store";
+import * as settings from "@/core/settings";
 import * as tidy from "@/core/tidy";
 import { finishRender, renderKey, renderStartedAt, startRender } from "@/lib/renders";
 import { STAGES, getRun, readRegistry, store, type Stage } from "@/lib/hub";
@@ -175,7 +177,7 @@ export async function purgeVersion(_prev: ActionState, form: FormData): Promise<
 
 /** "AI generation" fields of the log forms. Call inside attempt(): a bad seed or cost throws a UserError. */
 const generationOf = (form: FormData) =>
-  generationParams({ model: text(form, "model"), prompt: text(form, "prompt"), seed: text(form, "seed"), cost_usd: text(form, "cost") });
+  generationParams({ model: text(form, "model"), prompt: text(form, "prompt"), seed: text(form, "seed"), cost_usd: text(form, "cost"), credits: text(form, "credits"), tokens: text(form, "tokens") });
 
 export async function logRun(_prev: ActionState, form: FormData): Promise<ActionState> {
   const t = target(form);
@@ -270,4 +272,21 @@ export async function setReviewVerdict(_prev: ActionState, form: FormData): Prom
     review.setVerdict(store, { ...t, status, note: text(form, "note"), by: reviewer(form) });
     return { lines: [status === "approved" ? "Approved. Promote it to production in the Stage panel when it should go live." : "Changes requested. The agent reads them with `motionmind review`."] };
   });
+}
+
+/** Settings of the workspace are for the person at this computer, not for whoever can reach the Studio over the network. */
+function change(fn: () => runs.Result): Promise<ActionState> {
+  return attempt(() => {
+    if (chatExposed()) throw new UserError("Settings cannot be changed while the Studio can be reached from other computers (--host).");
+    return fn();
+  });
+}
+
+export async function saveSounds(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return change(() => settings.setSounds(store, text(form, "folder")));
+}
+
+export async function setProtected(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const folder = String(form.get("folder") ?? "");
+  return change(() => (form.get("do") === "remove" ? settings.unprotectFolder(store, folder) : settings.protectFolder(store, folder)));
 }

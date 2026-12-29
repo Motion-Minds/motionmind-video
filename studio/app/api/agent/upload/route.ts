@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const refuse = (message: string, status: number) => Response.json({ ok: false, message }, { status });
 
-function described(req: Request): { name?: unknown; size?: unknown; offset?: unknown; file?: unknown } {
+function described(req: Request): { name?: unknown; size?: unknown; offset?: unknown; file?: unknown; modified?: unknown } {
   try {
     return Object(JSON.parse(decodeURIComponent(req.headers.get("x-upload") ?? "")));
   } catch {
@@ -29,8 +29,8 @@ async function answer(work: () => unknown) {
 
 export const POST = (req: Request) =>
   answer(async () => {
-    const { name, size, offset, file } = described(req);
-    return addPart(store, { name, size, offset, file, data: new Uint8Array(await req.arrayBuffer()) });
+    const { name, size, offset, file, modified } = described(req);
+    return addPart(store, { name, size, offset, file, modified, data: new Uint8Array(await req.arrayBuffer()) });
   });
 
 export const DELETE = (req: Request) => answer(() => removeUpload(store, described(req).file));

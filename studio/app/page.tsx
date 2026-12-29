@@ -1,4 +1,4 @@
-import { AskField } from "@/components/AskButton";
+import { AskField, ImportButton } from "@/components/AskButton";
 import { Ready } from "@/components/Ready";
 import { RunsGallery } from "@/components/RunsGallery";
 import { galleryCards } from "@/lib/cards";
@@ -14,6 +14,9 @@ export default function HomePage() {
       <section className="ask-hero" data-tour="ask">
         <h1>What do you want to make?</h1>
         <AskField />
+        <p className="ask-ways small">
+          Already have finished videos? <ImportButton className="link">Import them</ImportButton>
+        </p>
       </section>
       <Ready />
 

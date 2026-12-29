@@ -45,9 +45,9 @@ export const bundledSfx = () => path.join(packageDir(), "sfx");
  * MOTIONMIND_SFX → `sfx_library` in <store>/motionmind.config.json → ~/.motionmind/sfx → bundled pack.
  * An explicitly configured library must exist; only the default location falls back to the bundled pack.
  */
-export function sfxLibrary(): string {
+export function sfxLibrary(store = new Store()): string {
   let lib = process.env.MOTIONMIND_SFX;
-  const config = path.join(new Store().root, "motionmind.config.json");
+  const config = store.path("motionmind.config.json");
   if (!lib && isFile(config)) {
     const cfg: unknown = JSON.parse(fs.readFileSync(config, "utf8"));
     if (cfg && typeof cfg === "object" && "sfx_library" in cfg && typeof cfg.sfx_library === "string") lib = cfg.sfx_library;

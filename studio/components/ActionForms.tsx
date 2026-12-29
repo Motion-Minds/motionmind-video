@@ -442,6 +442,14 @@ function GenerationFields() {
             Cost (US$)
             <input name="cost" inputMode="decimal" pattern="[0-9]*\.?[0-9]+" title="US dollars, e.g. 0.35" placeholder="e.g. 0.35" />
           </label>
+          <label className="field">
+            Credits
+            <input name="credits" inputMode="decimal" pattern="[0-9]*\.?[0-9]+" title="Credits of the service, e.g. 35" />
+          </label>
+          <label className="field">
+            Tokens
+            <input name="tokens" inputMode="numeric" pattern="[0-9]+" title="A whole number" />
+          </label>
         </div>
         <label className="field">
           Prompt

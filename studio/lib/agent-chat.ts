@@ -4,8 +4,10 @@
 import { AGENT_IDS, AGENT_MODES, runTurn, type AgentEvent, type AgentId } from "../core/agent.ts";
 import { chatTitle, deleteChat, newChatId, readChat, saveChat, type ChatItem } from "../core/chats.ts";
 import { checkUploads, describeUploads, viewable } from "../core/uploads.ts";
+import { addTurn, madeSince, outputs, type TurnUsage } from "../core/usage.ts";
 import { SLUG, UserError, VERSION, type Store } from "../core/store.ts";
 import { pendingReplies } from "./answers.ts";
+import { askedProject } from "./prompts.ts";
 
 export type { ChatItem };
 
@@ -121,6 +123,21 @@ export function sendMessage(store: Store, o: { text: unknown; mode: unknown; age
   const controller = new AbortController();
   const tools = new Map<string, ChatItem>();
   let writing: ChatItem | null = null;
+  let answer: ChatItem | null = null;
+  const before = outputs(store);
+  const [, open, version] = /^\/[cr]\/([^/]+\/[^/]+)(?:\/([^/]+))?/.exec(context ? String(o.page) : "") ?? [];
+  const asked = askedProject(text);
+  const project = asked ?? open ?? null;
+  /** Write down what the message used, for the version it made or was about. Never in the way of the conversation. */
+  const count = (usage: TurnUsage, resumed: boolean) => {
+    try {
+      const made = madeSince(store, before);
+      const own = addTurn(store, { agent, chat: chat.id ?? "", session: chat.session, resumed, versions: made.length || !version || project !== open ? made : [`${open}/${version}`], project, usage });
+      if (own && answer) put({ ...answer, usage: own });
+    } catch (err) {
+      console.error("The tokens of this message were not written down:", err);
+    }
+  };
   let lost = false;
   const start = (session: string | null) =>
     runTurn(store, {
@@ -133,14 +150,16 @@ export function sendMessage(store: Store, o: { text: unknown; mode: unknown; age
       onEvent: (e: AgentEvent) => {
         if (e.type === "delta") return void (writing = put({ kind: "agent", id: writing?.id, text: (writing?.text ?? "") + e.text }));
         if (e.type === "session") chat.session = e.id;
-        else if (e.type === "text") writing = (put({ kind: "agent", id: writing?.id, text: e.text }), null);
+        else if (e.type === "text") writing = ((answer = put({ kind: "agent", id: writing?.id, text: e.text })), null);
         else if (e.type === "tool") {
           writing = null;
           tools.set(e.id, put({ kind: "tool", text: e.label, status: "running" }));
         } else if (e.type === "tool-end") {
           const item = tools.get(e.id);
           if (item) tools.set(e.id, put({ ...item, status: e.status }));
-        } else if (e.error && session && SESSION_GONE.test(e.error)) lost = true;
+        } else if (e.usage) count(e.usage, session !== null);
+        if (e.type !== "end") return void save(store);
+        if (e.error && session && SESSION_GONE.test(e.error)) lost = true;
         else if (e.error) put({ kind: "error", text: e.error });
         save(store);
       },

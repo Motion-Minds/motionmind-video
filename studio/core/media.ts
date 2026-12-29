@@ -88,6 +88,29 @@ export async function probe(video: string): Promise<MediaMetrics> {
   };
 }
 
+/** Whether a copy of `file` into `dir` can share its data with the original (APFS: same disk). */
+export function canClone(file: string, dir: string): boolean {
+  if (process.platform !== "darwin") return false;
+  const APFS = 26;
+  return fs.statSync(file).dev === fs.statSync(dir).dev && fs.statfsSync(dir).type === APFS;
+}
+
+/**
+ * Copy a file without using room for a second copy where the disk can share it. Node's COPYFILE_FICLONE does that on Linux (btrfs, XFS)
+ * but makes a full copy on macOS, where cp -c shares it, and copies as usual on other disks.
+ */
+export async function copyShared(from: string, to: string) {
+  if (process.platform === "darwin") {
+    try {
+      await run("/bin/cp", ["-c", from, to]);
+      return fs.chmodSync(to, 0o644);
+    } catch {
+      fs.rmSync(to, { force: true });
+    }
+  }
+  fs.copyFileSync(from, to, fs.constants.COPYFILE_FICLONE);
+}
+
 export async function sha256(file: string): Promise<string | null> {
   if (!isFile(file)) return null;
   const hash = createHash("sha256");

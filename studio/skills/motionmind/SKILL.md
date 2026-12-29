@@ -45,13 +45,18 @@ motionmind render <brand>/<campaign> v<N>-<slug>            # video.mp4 + contac
 motionmind log projects/<brand>/<campaign>/runs/<v>/video.mp4 --campaign <brand>/<campaign> \
   --stage staging --title "…" --param concept_name="…" --param hook_copy="…" --param cta_copy="…"
 motionmind log projects/<brand>/<campaign>/runs/<v> --campaign <brand>/<campaign> --title "…"   # image deliverable (carousel, cover): same stages, no loudness QA
-motionmind log <clip.mp4> --campaign <brand>/<campaign> --model <name> --prompt-file <txt> --seed <n> --cost <usd>   # clip made by an AI video model: record what you know, never guess
+motionmind log <clip.mp4> --campaign <brand>/<campaign> --model <name> --prompt-file <txt> --seed <n> --cost <usd> --credits <n> --tokens <n>   # clip made by an AI video model: record what you know, never guess
+motionmind inspect <file|folder>…                           # finished work elsewhere on the computer: dates, sizes, what is here already; changes nothing
+motionmind archive <file|folder>… --campaign <brand>/<campaign> [--together]   # copy it in as archived versions; originals stay. Never guess prompt, model or cost
 motionmind promote <run_id> --stage production             # refused while QA fails; --force only on the user's explicit say-so
 motionmind review <brand>/<campaign> <version>              # reviewer verdict + comments with video times (open first)
 motionmind review <brand>/<campaign> <version> --resolve 3   # after the fix is in the new version; never --approve for the user
 motionmind music --out src/assets/audio/music.wav --duration 15 --bpm 120 --sections "0:tense,2:groove,5:outro"  # bars, not seconds
 motionmind sfx list [--query click]                         # licensed sound catalogue with peak and loudness; copy what you use into the run
 motionmind sfx check <brand>/<campaign> <version>           # plan/sfx.md against the version's clips: missing, late, too loud or quiet
+motionmind higgsfield · higgsfield models · higgsfield model <id>   # the user's Higgsfield subscription: credits left, models, settings
+motionmind higgsfield recent · higgsfield save <job_id> --campaign <brand>/<campaign>   # keep a finished AI clip or image as a version (free)
+motionmind usage [--campaign <brand>/<campaign>] [--json]   # tokens the Studio chat used, credits and cost of AI clips
 motionmind list [--json] · motionmind compare <a> <b> [--json]   # --json when you need exact values
 ```
 
@@ -73,6 +78,9 @@ Inside a run's `src/`: `npx hyperframes@<pinned> check` and `npx hyperframes@<pi
 - **9:16 safe area.** Headlines, UI and CTA inside y 285–1635 (the 4:5 centre crop); CTA held still ≥ 1.5 s at the end.
 - **Record before you say done.** A rendered version is not finished until `motionmind log` (or `render` on a logged
   run) has written it to the registry.
+- **Credits are the user's.** No `motionmind` command generates with Higgsfield. Prepare it as a link to the Studio that fills in the form,
+  `/higgsfield?model=<id>&prompt=<URL-encoded>&campaign=<brand>/<campaign>&aspect_ratio=9:16` (any setting of the model works), and let the
+  user see the price and press the button. Generate another way, such as a Higgsfield connector, only when the user asks for it.
 - **Rights.** Use only assets the user owns or that carry a licence for the use; note the source of every downloaded
   or generated asset in the campaign `manifest.json`. Sounds without a licence in the catalogue stay out of commercial videos.
 

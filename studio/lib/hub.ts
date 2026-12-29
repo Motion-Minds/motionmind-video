@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { EDIT_LOCK, readLock, type EditLock } from "@/core/hyperframes";
 import { readReviewAt, type Review } from "@/core/review";
+import { originallyMade } from "@/core/archive";
 import { findTracked, isImageDeliverable } from "@/core/runs";
 import { nextVersionNumber, packageDir, Store, type RegistryRun, type Stage, type TrackedProject } from "@/core/store";
 import { pinned } from "@/core/tidy";
@@ -131,7 +132,7 @@ function buildRun(brand: string, campaign: string, version: string, registry: Re
     registry: reg,
     modified: stat.mtime.toISOString(),
     pinned: pins.has(dir),
-    createdMs: madeAt(reg?.created_at ?? null, stat.birthtimeMs, stat.mtimeMs),
+    createdMs: originallyMade(reg) ?? madeAt(reg?.created_at ?? null, stat.birthtimeMs, stat.mtimeMs),
     // Rendering again replaces the video without touching the folder's own date.
     changedMs: Math.max(stat.mtimeMs, mp4 ? changedAt(mp4) : 0),
     hyperframes: hyperframesVersion(abs),

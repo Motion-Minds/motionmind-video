@@ -13,6 +13,8 @@ const OPEN_EVENT = "motionmind:agent";
 const ASK_EVENT = "motionmind:ask";
 export const MODE_KEY = "motionmind.agent-mode";
 export const AGENT_KEY = "motionmind.agent";
+export const LANGUAGE_KEY = "motionmind.language";
+export const REVIEWER_KEY = "motionmind.reviewer";
 
 /** Open the conversation, with `text` ready to edit and send. */
 export const openAgent = (text = "") => window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: text }));
@@ -23,10 +25,13 @@ export function onOpenAgent(listener: (text: string) => void): () => void {
 }
 
 /** Open the popup that asks what to make; works on every page. */
-export const openAsk = () => window.dispatchEvent(new Event(ASK_EVENT));
-export function onOpenAsk(listener: () => void): () => void {
-  window.addEventListener(ASK_EVENT, listener);
-  return () => window.removeEventListener(ASK_EVENT, listener);
+export const openAsk = () => window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: false }));
+/** The same popup, for work that is finished already. */
+export const openImport = () => window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: true }));
+export function onOpenAsk(listener: (importing: boolean) => void): () => void {
+  const on = (e: Event) => listener((e as CustomEvent<boolean>).detail);
+  window.addEventListener(ASK_EVENT, on);
+  return () => window.removeEventListener(ASK_EVENT, on);
 }
 
 /** Pages with something to watch while you talk about it: the conversation opens beside them instead of over them. */

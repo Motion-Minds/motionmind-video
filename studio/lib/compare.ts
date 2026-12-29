@@ -34,7 +34,7 @@ export function cardDetails(fields: Record<string, string>): [string, string][] 
     ["Duration", fields.Duration],
     ["Loudness", known(LUFS) ? (LUFS === "no audio" ? LUFS : join(`${LUFS} LUFS`, known(peak) && `TP ${peak}`)) : undefined],
     ["Size", known(size) ? `${size} MB` : undefined],
-    ...["Concept", "Hook", "CTA", "Model", "Cost", "Logged"].map((k): [string, string | undefined] => [k, fields[k]]),
+    ...["Concept", "Hook", "CTA", "Model", "Cost", "Credits", "Logged"].map((k): [string, string | undefined] => [k, fields[k]]),
   ];
   return list.filter((f): f is [string, string] => known(f[1]));
 }

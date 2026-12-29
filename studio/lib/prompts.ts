@@ -1,6 +1,7 @@
 // Agent prompts from the starter-kit templates (no node imports: shared by the Starter kit page, server pages and tests).
 import type { Review } from "../core/review.ts";
 import { timecode } from "../core/timecode.ts";
+import { answerIn } from "./language.ts";
 
 /**
  * Replace {{field}}; drop a line whose placeholders all came out empty, so unused fields leave no stub. A multi-line
@@ -65,10 +66,16 @@ export function askMessage(ask: Ask, text: string, format = ""): string {
   return `Make v${ask.next} of ${ask.campaign}, starting from ${ask.from}. Leave ${ask.from} as it is, and keep everything I don't mention.\n\nWhat changes:${/\n|^- /.test(changes) ? "\n" : " "}${changes}`;
 }
 
+/** Finished work to bring in; how is in the agent's brief (core/agent.ts). Often sent without a word, so the language is said. */
+export const importMessage = (text: string, language: string | null = null): string => [`Import my finished work into MotionMind. ${answerIn(language)}`.trimEnd(), text.trim()].filter(Boolean).join("\n\n");
+
 /** A chat message about a project picked from the list. The person's words come first: they become the title in the history. */
 export function projectMessage(project: { campaign: string; from: string | null }, text: string): string {
   return [text.trim(), `Existing project: ${project.campaign} (${project.from ? `latest version ${project.from}` : "no finished version yet"})`].filter(Boolean).join("\n\n");
 }
+
+/** The project a message made by projectMessage is about. */
+export const askedProject = (text: string): string | null => /(?:^|\n)Existing project: ([a-z0-9-]+\/[a-z0-9-]+) \([^\n]*\)$/.exec(text)?.[1] ?? null;
 
 /** Suggestions for an empty chat: the ones about "this version" only where one is open. */
 export function chatStarters(pathname: string): string[] {

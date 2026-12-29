@@ -4,6 +4,7 @@ import path from "node:path";
 import { beforeEach, test, type TestContext } from "node:test";
 import { chatExposed, claudeArgs, claudeReader, codexArgs, codexReader, installedAgents, toolLabel } from "../core/agent.ts";
 import { deleteChat, listChats, readChat } from "../core/chats.ts";
+import { readUsage } from "../core/usage.ts";
 import { chatRunning, chatWaiting, newChat, openChat, pageContext, removeChat, sendMessage, stopTurn, subscribe, type ChatItem, type ChatUpdate } from "../lib/agent-chat.ts";
 import { tempDir, tempStore } from "./helpers.ts";
 
@@ -113,6 +114,22 @@ test("a conversation: streamed text is replaced by the finished one, and the nex
   assert.ok(!first.args.includes("--resume"));
   assert.equal(second.input, "Again");
   assert.equal(second.args[second.args.indexOf("--resume") + 1], "s1");
+});
+
+test("the last answer says what the message used, also when the chat is opened again", { skip }, async (t) => {
+  const store = tempStore(t);
+  fakeAgent(
+    t,
+    `fs.mkdirSync("projects/demo/ai/runs/v2-new",{recursive:true});
+     for (const text of ["One.","Two."]) say({type:"assistant",message:{content:[{type:"text",text}]}});
+     say({type:"result",is_error:false,model_usage_since_last_result:{m:{inputTokens:10,outputTokens:5,costUSD:0.5}}});`,
+  );
+  const items = watch(t);
+  await sendMessage(store, { text: "Go", mode: "edit", agent: "claude", page: "/r/demo/ai/v1" }).finished;
+  const usage = { model: "m", input: 10, cached: 0, output: 5, cost_usd: 0.5 };
+  assert.deepEqual(items().slice(1), [{ kind: "agent", text: "One." }, { kind: "agent", text: "Two.", usage }]);
+  assert.deepEqual(readUsage(store).map((e) => e.versions), [["demo/ai/v2-new"]]);
+  assert.deepEqual(readChat(store, listChats(store)[0].id).items.at(-1)?.usage, usage);
 });
 
 test("a turn that dies says why, and the chat can be used again", { skip }, async (t) => {
