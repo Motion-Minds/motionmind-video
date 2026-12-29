@@ -4,7 +4,7 @@
   python3 scripts/export_oss.py ../motionmind-oss [--git-init]
 
 Only the allow-list below is copied; projects, brands (except demo), registry, fonts and local config never leave.
-The destination is refreshed in place (everything except .git and studio/node_modules is replaced). Afterwards every
+The destination is refreshed in place (everything except .git, CLAUDE.md and studio/node_modules is replaced). Afterwards every
 text file is scanned for motionmind.config.json → private_terms; any hit makes the export fail.
 """
 import argparse
@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 FILES = [
-    "AGENTS.md", "CLAUDE.md", "README.md", "LICENSE", "NOTICE.md", "CHANGELOG.md", "SECURITY.md", "RELEASING.md", ".gitignore",
+    "AGENTS.md", "README.md", "LICENSE", "NOTICE.md", "CHANGELOG.md", "SECURITY.md", "RELEASING.md", ".gitignore",
     ".github/workflows/ci.yml",
     "motionmind.config.example.json",
     "scripts/export_oss.py",
@@ -38,7 +38,8 @@ def skip(directory: str, names: list[str]) -> list[str]:
     return out
 
 
-KEEP_IN_DEST = {".git"}
+# CLAUDE.md is not exported: the hub's copy stays in the hub, and one already in the destination is left as it is.
+KEEP_IN_DEST = {".git", "CLAUDE.md"}
 
 
 def refresh_dest(dest: pathlib.Path) -> None:
